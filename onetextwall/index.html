@@ -1,1 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>One Text Wall</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
 
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #121212;
+      color: #f3f4f6;
+      font-family: 'Courier New', Courier, monospace;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      padding: 10px 14px;
+      border-bottom: 2px solid #f3f4f6;
+      background: #1a2026;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: bold;
+      flex-shrink: 0;
+    }
+
+    #status {
+      color: #facc15;
+    }
+
+    #status.live {
+      color: #01cbfe;
+    }
+
+    #status.error {
+      color: #f87171;
+    }
+
+    #wall {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 16px;
+      line-height: 1.6;
+      user-select: text;
+    }
+
+    .chunk {
+      display: inline;
+    }
+
+    #inputBar {
+      display: flex;
+      border-top: 2px solid #f3f4f6;
+      background: #1a2026;
+      flex-shrink: 0;
+    }
+
+    #textInput {
+      flex: 1;
+      padding: 14px 12px;
+      border: none;
+      outline: none;
+      background: #121212;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 16px;
+    }
+
+    #sendBtn {
+      padding: 0 20px;
+      border: none;
+      border-left: 2px solid #f3f4f6;
+      background: #01cbfe;
+      color: #111111;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #sendBtn:disabled {
+      background: #4b5563;
+      color: #e5e7eb;
+      cursor: not-allowed;
+    }
+
+    #sendBtn:active:not(:disabled) {
+      background: #e5e7eb;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <span>ONE TEXT WALL</span>
+    <span id="status">CONNECTING...</span>
+  </header>
+
+  <main id="wall"></main>
+
+  <form id="inputBar" autocomplete="off">
+    <input
+      id="textInput"
+      type="text"
+      maxlength="119"
+      placeholder="Enter ur text Here..."
+      required
+    />
+    <button id="sendBtn" type="submit">send</button>
+  </form>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, push, onChildAdded } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const wall = document.getElementById("wall");
+    const form = document.getElementById("inputBar");
+    const input = document.getElementById("textInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const statusEl = document.getElementById("status");
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCJIXEmaMddwgmH3vG9KDnA8a5F4aZen48",
+      authDomain: "one-text-wall.firebaseapp.com",
+      databaseURL: "https://one-text-wall-default-rtdb.asia-southeast1.firebasedatabase.app/",
+      projectId: "one-text-wall"
+    };
+
+    // --- CHỐNG SPAM & COOLDOWN ---
+    const COOLDOWN_MS = 5000;
+    const LAST_SEND_KEY = "otw_last_send";
+    const LAST_TEXT_KEY = "otw_last_text";
+
+    // --- TỪ ĐIỂN TỤC TĨU (VN + EN) & CHE **** ---
+    const VN_WORDS_URL = "https://raw.githubusercontent.com/blue-eyes-vn/vietnamese-offensive-words/main/vn_offensive_words.txt";
+    const EN_WORDS_URL = "https://cdn.jsdelivr.net/npm/leo-profanity@1.9.0/dictionary/default.json";
+
+    let blockedWords = ["spam", "scam", "http://", "https://", "discord.gg"];
+    let cooldownTimer = null;
+
+    function escapeRegex(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    async function initWordFilter() {
+      const set = new Set(blockedWords.map((w) => w.toLowerCase()));
+
+      try {
+        const resVn = await fetch(VN_WORDS_URL);
+        if (resVn.ok) {
+          const txt = await resVn.text();
+          txt.split(/\r?\n/).forEach((line) => {
+            const w = line.trim().toLowerCase();
+            if (w && !w.startsWith("#")) set.add(w);
+          });
+        }
+      } catch (e) {
+        console.warn("VN word list unavailable:", e);
+      }
+
+      try {
+        const resEn = await fetch(EN_WORDS_URL);
+        if (resEn.ok) {
+          const arr = await resEn.json();
+          if (Array.isArray(arr)) {
+            arr.forEach((w) => {
+              if (typeof w === "string" && w.trim()) {
+                set.add(w.trim().toLowerCase());
+              }
+            });
+          }
+        }
+      } catch (e) {
+        console.warn("EN word list unavailable:", e);
+      }
+
+      blockedWords = Array.from(set).sort((a, b) => b.length - a.length);
+    }
+
+    function censorText(text) {
+      if (!blockedWords.length) return text;
+      let output = text;
+
+      for (const word of blockedWords) {
+        if (!word || !output.toLowerCase().includes(word)) continue;
+        const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegex(word)}(?![\\p{L}\\p{N}_])`, "giu");
+        output = output.replace(pattern, (match) => "*".repeat(match.length));
+      }
+      return output;
+    }
+
+    function isSpammy(text) {
+      if (/(.)\1{7,}/.test(text)) return true;
+      const lastText = localStorage.getItem(LAST_TEXT_KEY) || "";
+      return text.trim().toLowerCase() === lastText.trim().toLowerCase();
+    }
+
+    function setLiveStatus() {
+      statusEl.textContent = "LIVE";
+      statusEl.className = "live";
+    }
+
+    function setErrorStatus(msg) {
+      statusEl.textContent = msg;
+      statusEl.className = "error";
+    }
+
+    function startCooldownUI(ms) {
+      if (cooldownTimer) clearInterval(cooldownTimer);
+      sendBtn.disabled = true;
+      let remain = Math.ceil(ms / 1000);
+      sendBtn.textContent = `${remain}s`;
+
+      cooldownTimer = setInterval(() => {
+        remain -= 1;
+        if (remain <= 0) {
+          clearInterval(cooldownTimer);
+          cooldownTimer = null;
+          sendBtn.disabled = false;
+          sendBtn.textContent = "send";
+        } else {
+          sendBtn.textContent = `${remain}s`;
+        }
+      }, 1000);
+    }
+
+    function appendChunk(text) {
+      const span = document.createElement("span");
+      span.className = "chunk";
+      span.textContent = censorText(text);
+      wall.appendChild(span);
+      wall.scrollTop = wall.scrollHeight;
+    }
+
+    // Khôi phục cooldown nếu vừa gửi rồi tải lại trang
+    const savedLastSend = Number(localStorage.getItem(LAST_SEND_KEY) || 0);
+    const elapsed = Date.now() - savedLastSend;
+    if (elapsed < COOLDOWN_MS) {
+      startCooldownUI(COOLDOWN_MS - elapsed);
+    }
+
+    initWordFilter();
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      const db = getDatabase(app);
+      const wallRef = ref(db, "wall_messages");
+
+      setLiveStatus();
+
+      onChildAdded(wallRef, (snapshot) => {
+        const data = snapshot.val();
+        if (data && typeof data.text === "string") {
+          appendChunk(data.text);
+        }
+      }, (err) => {
+        console.error(err);
+        setErrorStatus("READ ERROR");
+      });
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const val = input.value;
+        if (!val.trim()) return;
+
+        const now = Date.now();
+        const lastSend = Number(localStorage.getItem(LAST_SEND_KEY) || 0);
+        if (now - lastSend < COOLDOWN_MS) {
+          startCooldownUI(COOLDOWN_MS - (now - lastSend));
+          return;
+        }
+
+        if (isSpammy(val)) {
+          setErrorStatus("NO SPAM");
+          return;
+        }
+
+        const cleanText = censorText(val);
+        sendBtn.disabled = true;
+
+        try {
+          await push(wallRef, {
+            text: cleanText + " ",
+            t: now
+          });
+          localStorage.setItem(LAST_SEND_KEY, String(now));
+          localStorage.setItem(LAST_TEXT_KEY, cleanText);
+          input.value = "";
+          setLiveStatus();
+          startCooldownUI(COOLDOWN_MS);
+        } catch (err) {
+          console.error(err);
+          setErrorStatus("WRITE ERROR");
+          sendBtn.disabled = false;
+        } finally {
+          input.focus();
+        }
+      });
+    } catch (err) {
+      console.error(err);
+      setErrorStatus("CONFIG ERROR");
+    }
+  </script>
+</body>
+</html>
