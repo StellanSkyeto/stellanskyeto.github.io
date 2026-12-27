@@ -1,1 +1,1537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The Stellars Fallen Wiki — Light Prototype</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    :root {
+      --bg-desk: #F5F6F8;
+      --bg-sheet: #FFFFFF;
+      --border-crisp: #111111;
+      --border-dim: #D1D5DB;
+      --text-main: #111111;
+      --text-muted: #555555;
+      --accent-blue: #0199CC;
+      --accent-red: #E63946;
+    }
 
+    * {
+      box-sizing: border-box;
+      border-radius: 0px !important;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-desk);
+      color: var(--text-main);
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F5F6F8; }
+    ::-webkit-scrollbar-thumb { background: #111111; }
+
+    .btn {
+      background: #FFFFFF;
+      color: #111111;
+      border: 2px solid #111111;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #ECEEF2; }
+    .btn:active { background: #111111; color: #FFFFFF; }
+    .btn-blue { background: var(--accent-blue); color: #FFFFFF; border-color: #111111; }
+    .btn-blue:hover { background: #0180AB; }
+    .btn-red { background: var(--accent-red); color: #FFFFFF; border-color: #111111; }
+    .btn-red:hover { background: #C92A37; }
+    .btn-active { background: var(--accent-blue); color: #FFFFFF; }
+    .btn-mini {
+      padding: 2px 7px;
+      font-size: 12px;
+      line-height: 1.2;
+      min-width: 24px;
+    }
+
+    .inp {
+      background: #FFFFFF;
+      color: #111111;
+      border: 2px solid #111111;
+      padding: 5px 8px;
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+      width: 100%;
+    }
+    .inp:focus { border-color: var(--accent-blue); }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #E5E7EB;
+      border: 1.5px solid #111111;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      background: var(--accent-blue);
+      border: 2px solid #111111;
+      cursor: pointer;
+    }
+
+    #canvasStage.editor-grid {
+      background-image:
+        linear-gradient(to right, rgba(17,17,17,0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(17,17,17,0.06) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    #canvasViewport.draw-locked {
+      overflow: hidden !important;
+      touch-action: none !important;
+      user-select: none !important;
+      overscroll-behavior: none !important;
+    }
+    #canvasViewport.place-mode {
+      cursor: crosshair !important;
+    }
+    #drawCanvas {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .wiki-obj {
+      position: absolute;
+      transform-origin: center center;
+      user-select: none;
+      touch-action: none;
+    }
+    .wiki-obj.editable { cursor: move; }
+    .wiki-obj.selected {
+      outline: 2px solid var(--accent-blue);
+      outline-offset: 2px;
+    }
+
+    .handle {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      background: #FFFFFF;
+      border: 2px solid var(--accent-blue);
+      z-index: 9999;
+      touch-action: none;
+    }
+    .handle-nw { top: -8px; left: -8px; cursor: nwse-resize; }
+    .handle-ne { top: -8px; right: -8px; cursor: nesw-resize; }
+    .handle-sw { bottom: -8px; left: -8px; cursor: nesw-resize; }
+    .handle-se { bottom: -8px; right: -8px; cursor: nwse-resize; }
+    .handle-rot {
+      top: -32px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--accent-blue);
+      border-color: #111111;
+      cursor: grab;
+    }
+    .handle-rot-line {
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      width: 2px;
+      height: 20px;
+      background: var(--accent-blue);
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    .md-content { line-height: 1.5; word-break: break-word; color: #111111; }
+    .md-content h1 { font-size: 1.55em; font-weight: 800; border-bottom: 2px solid #111111; padding-bottom: 4px; margin-bottom: 8px; color: #111111; }
+    .md-content h2 { font-size: 1.25em; font-weight: 700; margin: 6px 0; color: #111111; }
+    .md-content h3 { font-size: 1.05em; font-weight: 700; margin: 4px 0; }
+    .md-content p { margin-bottom: 6px; }
+    .md-content ul, .md-content ol { padding-left: 20px; margin-bottom: 6px; }
+    .md-content ul { list-style: square; }
+    .md-content ol { list-style: decimal; }
+    .md-content blockquote { border-left: 3px solid var(--accent-red); padding: 4px 8px; color: #333333; margin: 6px 0; background: #FDF2F3; }
+    .md-content code { background: #F0F2F5; border: 1px solid #D1D5DB; padding: 1px 4px; font-size: 0.9em; font-family: 'Courier New', monospace; color: #016C91; }
+    .md-content pre { background: #F5F6F8; border: 2px solid #111111; padding: 8px; overflow-x: auto; margin: 6px 0; }
+    .md-content a { color: var(--accent-blue); text-decoration: underline; font-weight: 600; }
+    .md-content img { max-width: 100%; height: auto; border: 2px solid #111111; }
+
+    #canvasViewport.drag-over {
+      outline: 3px dashed var(--accent-blue);
+      outline-offset: -4px;
+    }
+
+    #fileImportInput, #inspectorImgInput { display: none; }
+        .btn {
+      flex-shrink: 0;
+      max-width: 100%;
+    }
+
+#canvasViewport {
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  flex: 1 1 auto;
+  overflow: auto !important;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
+#canvasViewport.draw-locked {
+  overflow: hidden !important;
+  touch-action: none !important;
+}
+
+#canvasStage {
+  width: 1200px !important;
+  height: 900px !important;
+  min-width: 1200px;
+  min-height: 900px;
+  position: relative;
+  background: #FFFFFF;
+  border: 2px solid #111111;
+}
+
+    .wiki-obj {
+  position: absolute;
+  transform-origin: center center;
+  user-select: none;
+  touch-action: pinch-zoom pan-x pan-y;
+  max-width: 100%;
+}
+
+    /* Fallback khi Tailwind CDN chưa tải được */
+    .hidden { display: none !important; }
+    .flex { display: flex; }
+    .grid { display: grid; }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .flex-col { flex-direction: column; }
+    .flex-1 { flex: 1 1 0%; min-width: 0; min-height: 0; }
+    .flex-wrap { flex-wrap: wrap; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-1 { gap: 4px; }
+    .gap-1\.5 { gap: 6px; }
+    .gap-2 { gap: 8px; }
+    .gap-2\.5 { gap: 10px; }
+    .p-2 { padding: 8px; }
+    .p-3 { padding: 12px; }
+    .p-4 { padding: 16px; }
+    .px-2\.5 { padding-left: 10px; padding-right: 10px; }
+    .px-3 { padding-left: 12px; padding-right: 12px; }
+    .py-1\.5 { padding-top: 6px; padding-bottom: 6px; }
+    .py-2 { padding-top: 8px; padding-bottom: 8px; }
+    .overflow-hidden { overflow: hidden; }
+    .overflow-auto { overflow: auto; }
+    .overflow-y-auto { overflow-y: auto; }
+    .relative { position: relative; }
+    .absolute { position: absolute; }
+    .fixed { position: fixed; }
+    .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+    .w-full { width: 100%; }
+    .h-full { height: 100%; }
+    .h-screen { height: 100vh; }
+    .w-screen { width: 100vw; }
+    .z-10 { z-index: 10; }
+    .z-20 { z-index: 20; }
+    .z-40 { z-index: 40; }
+    .z-50 { z-index: 50; }
+    .z-\[100\] { z-index: 100; }
+
+    #drawPanel, #drawChip {
+      position: fixed;
+      left: 12px;
+      bottom: 12px;
+      width: 270px;
+      max-width: calc(100vw - 24px);
+      background: #FFFFFF;
+      z-index: 45;
+    }
+
+    #inspectorPanel, #inspChip, #assetsDrawer, #assetsChip {
+      position: fixed;
+      right: 12px;
+      top: 96px;
+      width: 265px;
+      max-width: calc(100vw - 24px);
+      max-height: 65vh;
+      background: #FFFFFF;
+      z-index: 50;
+    }
+
+    #infoModal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    #infoModal > div {
+      width: 100%;
+      min-width: 520x; 
+      min-height: 85vh;
+      background: #FFFFFF;
+    }
+  </style>
+    <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+    import { getDatabase, ref, get, set } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-database.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDdGqYbuvFW2vvmTN275jqLUW07zjVA2Ec",
+      authDomain: "srn-wiki.firebaseapp.com",
+      databaseURL: "https://srn-wiki-default-rtdb.asia-southeast1.firebasedatabase.app/",
+      projectId: "srn-wiki",
+      storageBucket: "srn-wiki.firebasestorage.app",
+      messagingSenderId: "161983391557",
+      appId: "1:161983391557:web:499f02c05a0bc1294a402c",
+      measurementId: "G-BETQT7FB62"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const auth = getAuth(app);
+    const wikiRef = ref(db, "wikis/stellars-fallen");
+
+    window.cloudWiki = {
+      async load() {
+        const snap = await get(wikiRef);
+        return snap.exists() ? snap.val().payload : null;
+      },
+      async save(stateObj) {
+        await set(wikiRef, { payload: stateObj, updatedAt: Date.now() });
+      },
+      login(email, pass) {
+        return signInWithEmailAndPassword(auth, email, pass);
+      },
+      logout() {
+        return signOut(auth);
+      },
+      onAuth(cb) {
+        return onAuthStateChanged(auth, cb);
+      }
+    };
+  </script>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden">
+
+  <header class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#FFFFFF] border-b-2 border-[#111111] shrink-0 z-50">
+    <div class="flex items-center gap-2 flex-wrap">
+      <span class="text-sm sm:text-base font-extrabold tracking-tight text-[#111111] whitespace-nowrap">
+        ★ THE STELLARS FALLEN WIKI
+      </span>
+      <span id="modeBadge" class="text-[10px] font-bold px-1.5 py-0.5 border-2 border-[#111111] bg-[#F5F6F8] text-[#111111]">
+        VIEW MODE
+      </span>
+    </div>
+
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <select id="pageSelect" class="inp !w-auto min-w-[130px] max-w-[190px] font-bold" aria-label="Select Wiki Page"></select>
+      <button id="btnNewPage" class="btn hidden">+ Page</button>
+      <button id="btnDeletePage" class="btn btn-red hidden" title="Delete Current Page">Del Page</button>
+      <button id="btnSave" class="btn btn-blue hidden">Save</button>
+      <button id="btnInfo" class="btn">Info</button>
+      <button id="btnAuthToggle" class="btn btn-blue">Editor Login</button>
+      <span id="saveStatus" class="text-[11px] font-bold text-[#0199CC] hidden">SAVED!</span>
+    </div>
+  </header>
+
+  <div id="editorToolbar" class="hidden flex-wrap items-center gap-1.5 px-3 py-2 bg-[#F5F6F8] border-b-2 border-[#111111] shrink-0 z-40">
+    <button id="btnSelectTool" class="btn btn-active">Select</button>
+    <button id="btnAddText" class="btn">+ Text / MD</button>
+    <button id="btnImportImg" class="btn">+ Image</button>
+    <button id="btnToggleAssets" class="btn">Assets</button>
+
+    <span class="w-[2px] h-5 bg-[#111111]/25 mx-0.5 hidden sm:inline-block"></span>
+
+    <button id="btnAddRect" class="btn">□ Rect</button>
+    <button id="btnAddCircle" class="btn">○ Circle</button>
+    <button id="btnAddPoly" class="btn">⬡ Polygon</button>
+    <button id="btnAddStar" class="btn">★ Star</button>
+
+    <span class="w-[2px] h-5 bg-[#111111]/25 mx-0.5 hidden sm:inline-block"></span>
+
+    <button id="btnToggleDraw" class="btn">✎ Draw</button>
+    <button id="btnClearDraw" class="btn btn-red hidden">Clear Ink</button>
+  </div>
+
+  <div id="placeBanner" class="hidden items-center justify-between gap-2 px-3 py-1.5 bg-[#0199CC] text-[#FFFFFF] border-b-2 border-[#111111] text-xs font-bold shrink-0 z-40">
+    <span id="placeBannerText">TAP CANVAS TO PLACE OBJECT</span>
+    <button id="btnCancelPlace" class="btn !py-0.5 !px-2 !text-[11px] !bg-[#FFFFFF] !text-[#111111]">Cancel [ESC]</button>
+  </div>
+
+  <div class="flex flex-1 min-w-0 min-h-0 overflow-hidden relative bg-[#F5F6F8]">
+
+    <main id="canvasViewport" class="flex-1 overflow-auto p-3 sm:p-6 relative">
+      <div id="canvasStage" class="relative w-[1200px] h-[900px] bg-[#FFFFFF] border-2 border-[#111111] mx-auto overflow-hidden">
+        <div id="objectsLayer" class="absolute inset-0 z-10"></div>
+        <canvas id="drawCanvas" width="900" height="675" class="w-full h-full absolute inset-0 z-20 pointer-events-none"></canvas>
+      </div>
+    </main>
+
+    <aside id="drawPanel" class="hidden fixed sm:absolute bottom-3 left-3 w-[275px] sm:w-[300px] bg-[#FFFFFF] border-2 border-[#111111] flex-col z-40">
+      <div class="flex items-center justify-between px-2.5 py-1.5 bg-[#111111] text-[#FFFFFF]">
+        <span class="text-[11px] font-bold tracking-wider">✎ DRAW TOOL</span>
+        <button id="btnMinDraw" class="btn btn-mini !bg-[#FFFFFF] !text-[#111111] !border-[#FFFFFF]" title="Minimize">_</button>
+      </div>
+      <div class="p-3 flex flex-col gap-2.5 text-xs">
+        <div class="flex items-center gap-2.5">
+          <div id="hslPreview" class="w-9 h-9 border-2 border-[#111111] shrink-0"></div>
+          <div class="flex-1 flex flex-col gap-1.5">
+            <label class="text-[10px] font-bold flex justify-between">HUE <span id="valH">195</span></label>
+            <input id="slH" type="range" min="0" max="360" value="195" />
+            <label class="text-[10px] font-bold flex justify-between">SAT <span id="valS">99%</span></label>
+            <input id="slS" type="range" min="0" max="100" value="99" />
+            <label class="text-[10px] font-bold flex justify-between">LIGHT <span id="valL">40%</span></label>
+            <input id="slL" type="range" min="0" max="100" value="40" />
+          </div>
+        </div>
+        <label class="text-[10px] font-bold flex flex-col gap-1">
+          <span class="flex justify-between">BRUSH SIZE <span id="valSize">4px</span></span>
+          <input id="slSize" type="range" min="1" max="40" value="4" />
+        </label>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btnEraser" class="btn">Eraser: OFF</button>
+          <button id="btnStabilizer" class="btn btn-active">Stabilizer: ON</button>
+        </div>
+      </div>
+    </aside>
+
+    <button id="drawChip" class="hidden fixed sm:absolute bottom-3 left-3 btn btn-blue z-40">
+      ✎ DRAW ▾
+    </button>
+
+    <aside id="inspectorPanel" class="hidden fixed sm:absolute top-3 right-3 bottom-auto max-h-[78vh] w-[265px] sm:w-[285px] bg-[#FFFFFF] border-2 border-[#111111] flex-col z-40 overflow-hidden">
+      <div class="flex items-center justify-between px-2.5 py-1.5 bg-[#111111] text-[#FFFFFF] shrink-0">
+        <span id="inspTitle" class="text-[11px] font-bold tracking-wider truncate">INSPECTOR</span>
+        <div class="flex items-center gap-1">
+          <button id="btnMinInsp" class="btn btn-mini !bg-[#FFFFFF] !text-[#111111] !border-[#FFFFFF]" title="Minimize">_</button>
+          <button id="btnCloseInsp" class="btn btn-mini !bg-[#E63946] !text-[#FFFFFF] !border-[#FFFFFF]" title="Close">✕</button>
+        </div>
+      </div>
+      <div id="inspBody" class="p-3 flex flex-col gap-2.5 text-xs overflow-y-auto"></div>
+    </aside>
+
+    <button id="inspChip" class="hidden fixed sm:absolute top-3 right-3 btn btn-blue z-40">
+      INSPECTOR ▾
+    </button>
+
+    <aside id="assetsDrawer" class="hidden fixed sm:absolute top-3 right-3 bottom-3 w-[275px] sm:w-[310px] bg-[#FFFFFF] border-2 border-[#111111] flex-col z-50">
+      <div class="flex items-center justify-between px-2.5 py-1.5 bg-[#111111] text-[#FFFFFF] shrink-0">
+        <span class="text-[11px] font-bold tracking-wider">ASSETS LIBRARY</span>
+        <div class="flex items-center gap-1">
+          <button id="btnMinAssets" class="btn btn-mini !bg-[#FFFFFF] !text-[#111111] !border-[#FFFFFF]" title="Minimize">_</button>
+          <button id="btnCloseAssets" class="btn btn-mini !bg-[#E63946] !text-[#FFFFFF] !border-[#FFFFFF]" title="Close">✕</button>
+        </div>
+      </div>
+      <div class="p-2 border-b-2 border-[#111111] bg-[#F5F6F8]">
+        <button id="btnUploadAsset" class="btn btn-blue w-full">+ Upload to Assets</button>
+      </div>
+      <div id="assetsGrid" class="p-2 grid grid-cols-2 gap-2 overflow-y-auto flex-1 bg-[#FFFFFF]"></div>
+      <div class="p-2 border-t-2 border-[#111111] text-[10px] text-[#555555] bg-[#F5F6F8]">
+        Tap an asset, then tap anywhere on the wiki sheet to place it.
+      </div>
+    </aside>
+
+    <button id="assetsChip" class="hidden fixed sm:absolute bottom-3 right-3 btn btn-blue z-50">
+      ASSETS ▾
+    </button>
+  </div>
+
+  <input id="fileImportInput" type="file" accept="image/*" multiple />
+  <input id="inspectorImgInput" type="file" accept="image/*" />
+
+  <div id="infoModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-[100]">
+    <div class="bg-[#FFFFFF] border-2 border-[#111111] w-full max-w-lg max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between px-3 py-2 border-b-2 border-[#111111] bg-[#111111] text-[#FFFFFF]">
+        <span class="text-xs font-bold tracking-wider">MARKDOWN &amp; EDITOR GUIDE</span>
+        <button id="btnCloseInfo" class="btn btn-mini !bg-[#E63946] !text-[#FFFFFF] !border-[#FFFFFF]">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto text-xs space-y-3 leading-relaxed text-[#111111]">
+        <div class="grid grid-cols-2 gap-2 border-b-2 border-[#E5E7EB] pb-3">
+          <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]"># Heading 1</code><span>Large page title</span>
+          <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">## Heading 2</code><span>Section heading</span>
+          <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">**bold text**</code><span><strong>Bold text</strong></span>
+          <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">*italic text*</code><span><em>Italic text</em></span>
+          <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">***bold italic***</code><span><strong><em>Bold &amp; Italic</em></strong></span>
+          <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">- item</code><span>Bullet list item</span>
+          <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">&gt; quote</code><span>Callout blockquote</span>
+          <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">`code`</code><span>Inline code highlight</span>
+          <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">[Link](https://...)</code><span>Clickable hyperlink</span>
+        </div>
+        <div>
+          <strong class="text-[#E63946]">EDITOR TIPS:</strong>
+          <ul class="list-square pl-4 mt-1 space-y-1 text-[#333333]">
+            <li><strong>Tap-to-Place:</strong> Click any tool (Text, Rect, Circle, Polygon, Star, or an Asset), then tap anywhere on the sheet.</li>
+            <li><strong>Minimize (<code>_</code>):</strong> Collapse Inspector, Draw, or Assets panels into corner chips on mobile.</li>
+            <li><strong>Smooth Drawing:</strong> Scroll is locked while Draw mode is active. Use HSL sliders, Eraser, and Stabilizer.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+    <script>
+    (() => {
+      const STORAGE_KEY = "tsf_wiki_light_v3";
+
+      const defaultState = {
+        activePageId: "page-home",
+        pages: [
+          {
+            id: "page-home",
+            title: "Main Archive",
+            drawing: null,
+            objects: [
+              {
+                id: "obj-welcome",
+                type: "text",
+                x: 48, y: 48, w: 460, h: 220, rot: 0,
+                opacity: 1, blendMode: "normal",
+                bgColor: "#FFFFFF", borderColor: "#111111",
+                content: "# The Stellars Fallen Wiki\n\nWelcome to the **SRN Archive** light prototype!\n\n> Click **Editor Login** (no password needed) to test **tap-to-place** objects, freehand drawing, Markdown blocks, and collapsible `_` panels.\n\n- *Clean Helvetica typography*\n- ***Flat light UI***"
+              },
+              {
+                id: "obj-star-deco",
+                type: "shape",
+                shapeKind: "star",
+                x: 540, y: 64, w: 110, h: 110, rot: 10,
+                opacity: 1, blendMode: "normal",
+                fill: "#0199CC", stroke: "#111111", sides: 5
+              }
+            ]
+          },
+          {
+            id: "page-characters",
+            title: "Characters",
+            drawing: null,
+            objects: [
+              {
+                id: "obj-char-1",
+                type: "text",
+                x: 48, y: 48, w: 390, h: 175, rot: 0,
+                opacity: 1, blendMode: "normal",
+                bgColor: "#FFFFFF", borderColor: "#0199CC",
+                content: "## Stellan Skyeto\n\n- **Role:** Creator / Demonic OC\n- **Design:** Red horns, gray scarf, gold star hair clip.\n\n`Status: Active Archive`"
+              }
+            ]
+          }
+        ],
+        assets: []
+      };
+
+      let state = loadState();
+      let isEditorMode = false;
+      let isDrawMode = false;
+      let pendingPlace = null;
+      let selectedId = null;
+      let pendingImgReplaceId = null;
+
+      let inspMinimized = false;
+      let drawMinimized = false;
+      let assetsOpen = false;
+      let assetsMinimized = false;
+
+      let brushH = 195, brushS = 99, brushL = 40;
+      let brushSize = 4;
+      let isEraser = false;
+      let stabilizerOn = true;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return structuredClone(defaultState);
+          const parsed = JSON.parse(raw);
+          return parsed.pages && parsed.pages.length ? parsed : structuredClone(defaultState);
+        } catch {
+          return structuredClone(defaultState);
+        }
+      }
+
+      function saveState() {
+        const page = getActivePage();
+        if (page) page.drawing = drawCanvas.toDataURL("image/png");
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          if (window.cloudWiki) {
+  window.cloudWiki.save(state)
+    .then(() => showSaveStatus("RTDB SAVED!"))
+    .catch(() => showSaveStatus("RTDB ERR", true));
+          }
+
+          showSaveStatus("SAVED!");
+        } catch (err) {
+          console.error(err);
+          showSaveStatus("STORAGE FULL", true);
+        }
+      }
+
+      function getActivePage() {
+        return state.pages.find(p => p.id === state.activePageId) || state.pages[0];
+      }
+
+      function uid(prefix = "id") {
+        return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      const modeBadge = document.getElementById("modeBadge");
+      const pageSelect = document.getElementById("pageSelect");
+      const btnNewPage = document.getElementById("btnNewPage");
+      const btnDeletePage = document.getElementById("btnDeletePage");
+      const btnSave = document.getElementById("btnSave");
+      const btnInfo = document.getElementById("btnInfo");
+      const btnAuthToggle = document.getElementById("btnAuthToggle");
+      const saveStatus = document.getElementById("saveStatus");
+
+      const editorToolbar = document.getElementById("editorToolbar");
+      const btnSelectTool = document.getElementById("btnSelectTool");
+      const btnAddText = document.getElementById("btnAddText");
+      const btnImportImg = document.getElementById("btnImportImg");
+      const btnToggleAssets = document.getElementById("btnToggleAssets");
+      const btnAddRect = document.getElementById("btnAddRect");
+      const btnAddCircle = document.getElementById("btnAddCircle");
+      const btnAddPoly = document.getElementById("btnAddPoly");
+      const btnAddStar = document.getElementById("btnAddStar");
+      const btnToggleDraw = document.getElementById("btnToggleDraw");
+      const btnClearDraw = document.getElementById("btnClearDraw");
+
+      const placeBanner = document.getElementById("placeBanner");
+      const placeBannerText = document.getElementById("placeBannerText");
+      const btnCancelPlace = document.getElementById("btnCancelPlace");
+
+      const canvasViewport = document.getElementById("canvasViewport");
+      const canvasStage = document.getElementById("canvasStage");
+      const objectsLayer = document.getElementById("objectsLayer");
+      const drawCanvas = document.getElementById("drawCanvas");
+      const drawCtx = drawCanvas.getContext("2d");
+
+      const drawPanel = document.getElementById("drawPanel");
+      const drawChip = document.getElementById("drawChip");
+      const btnMinDraw = document.getElementById("btnMinDraw");
+      const hslPreview = document.getElementById("hslPreview");
+      const slH = document.getElementById("slH");
+      const slS = document.getElementById("slS");
+      const slL = document.getElementById("slL");
+      const slSize = document.getElementById("slSize");
+      const valH = document.getElementById("valH");
+      const valS = document.getElementById("valS");
+      const valL = document.getElementById("valL");
+      const valSize = document.getElementById("valSize");
+      const btnEraser = document.getElementById("btnEraser");
+      const btnStabilizer = document.getElementById("btnStabilizer");
+
+      const inspectorPanel = document.getElementById("inspectorPanel");
+      const inspChip = document.getElementById("inspChip");
+      const inspTitle = document.getElementById("inspTitle");
+      const inspBody = document.getElementById("inspBody");
+      const btnMinInsp = document.getElementById("btnMinInsp");
+      const btnCloseInsp = document.getElementById("btnCloseInsp");
+
+      const assetsDrawer = document.getElementById("assetsDrawer");
+      const assetsChip = document.getElementById("assetsChip");
+      const assetsGrid = document.getElementById("assetsGrid");
+      const btnMinAssets = document.getElementById("btnMinAssets");
+      const btnCloseAssets = document.getElementById("btnCloseAssets");
+      const btnUploadAsset = document.getElementById("btnUploadAsset");
+
+      const fileImportInput = document.getElementById("fileImportInput");
+      const inspectorImgInput = document.getElementById("inspectorImgInput");
+      const infoModal = document.getElementById("infoModal");
+      const btnCloseInfo = document.getElementById("btnCloseInfo");
+
+      function showSaveStatus(msg, isError = false) {
+        saveStatus.textContent = msg;
+        saveStatus.style.color = isError ? "#E63946" : "#0199CC";
+        saveStatus.classList.remove("hidden");
+        clearTimeout(showSaveStatus._t);
+        showSaveStatus._t = setTimeout(() => saveStatus.classList.add("hidden"), 2000);
+      }
+
+      function renderPageSelect() {
+        pageSelect.innerHTML = "";
+        state.pages.forEach(p => {
+          const opt = document.createElement("option");
+          opt.value = p.id;
+          opt.textContent = p.title;
+          if (p.id === state.activePageId) opt.selected = true;
+          pageSelect.appendChild(opt);
+        });
+      }
+
+      function syncToolbarHighlights() {
+        const activeBtn = pendingPlace?.btnId || (isDrawMode ? "btnToggleDraw" : "btnSelectTool");
+        ["btnSelectTool", "btnAddText", "btnAddRect", "btnAddCircle", "btnAddPoly", "btnAddStar", "btnToggleDraw"].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.classList.toggle("btn-active", id === activeBtn);
+        });
+      }
+
+      function syncPanelVisibility() {
+        const showDrawFull = isEditorMode && isDrawMode && !drawMinimized;
+        const showDrawChip = isEditorMode && isDrawMode && drawMinimized;
+        drawPanel.classList.toggle("hidden", !showDrawFull);
+        drawPanel.classList.toggle("flex", showDrawFull);
+        drawChip.classList.toggle("hidden", !showDrawChip);
+
+        const hasSel = isEditorMode && !!getSelectedObject();
+        const showInspFull = hasSel && !inspMinimized;
+        const showInspChip = hasSel && inspMinimized;
+        inspectorPanel.classList.toggle("hidden", !showInspFull);
+        inspectorPanel.classList.toggle("flex", showInspFull);
+        inspChip.classList.toggle("hidden", !showInspChip);
+
+        const showAssetsFull = isEditorMode && assetsOpen && !assetsMinimized;
+        const showAssetsChip = isEditorMode && assetsOpen && assetsMinimized;
+        assetsDrawer.classList.toggle("hidden", !showAssetsFull);
+        assetsDrawer.classList.toggle("flex", showAssetsFull);
+        assetsChip.classList.toggle("hidden", !showAssetsChip);
+      }
+
+      function enterPlaceMode(config) {
+        if (!isEditorMode) return;
+        setDrawMode(false);
+        selectObject(null);
+        pendingPlace = config;
+        placeBanner.classList.remove("hidden");
+        placeBanner.classList.add("flex");
+        placeBannerText.textContent = `TAP CANVAS TO PLACE: ${config.label.toUpperCase()}`;
+        canvasViewport.classList.add("place-mode");
+        syncToolbarHighlights();
+      }
+
+      function cancelPlaceMode() {
+        pendingPlace = null;
+        placeBanner.classList.add("hidden");
+        placeBanner.classList.remove("flex");
+        canvasViewport.classList.remove("place-mode");
+        syncToolbarHighlights();
+      }
+
+      function setDrawMode(enabled) {
+        isDrawMode = enabled && isEditorMode;
+        if (isDrawMode) {
+          cancelPlaceMode();
+          selectObject(null);
+          drawMinimized = false;
+        }
+        btnClearDraw.classList.toggle("hidden", !isDrawMode);
+        canvasViewport.classList.toggle("draw-locked", isDrawMode);
+        drawCanvas.style.pointerEvents = isDrawMode ? "auto" : "none";
+        drawCanvas.style.cursor = isDrawMode ? "crosshair" : "default";
+        syncToolbarHighlights();
+        syncPanelVisibility();
+      }
+
+      function syncModeUI() {
+        modeBadge.textContent = isEditorMode ? "EDITOR MODE" : "VIEW MODE";
+        modeBadge.style.color = isEditorMode ? "#0199CC" : "#111111";
+        modeBadge.style.borderColor = isEditorMode ? "#0199CC" : "#111111";
+        btnAuthToggle.textContent = isEditorMode ? "Exit Editor" : "Editor Login";
+        btnAuthToggle.className = isEditorMode ? "btn btn-red" : "btn btn-blue";
+
+        btnNewPage.classList.toggle("hidden", !isEditorMode);
+        btnDeletePage.classList.toggle("hidden", !isEditorMode);
+        btnSave.classList.toggle("hidden", !isEditorMode);
+        editorToolbar.classList.toggle("hidden", !isEditorMode);
+        editorToolbar.classList.toggle("flex", isEditorMode);
+        canvasStage.classList.toggle("editor-grid", isEditorMode);
+
+        if (!isEditorMode) {
+          cancelPlaceMode();
+          setDrawMode(false);
+          selectObject(null);
+          assetsOpen = false;
+          assetsMinimized = false;
+        }
+        renderObjects();
+        syncPanelVisibility();
+      }
+
+      function buildShapeSVG(obj) {
+        const w = Math.max(10, obj.w);
+        const h = Math.max(10, obj.h);
+        const fill = obj.fill || "#0199CC";
+        const stroke = obj.stroke || "#111111";
+        const sw = 3;
+
+        if (obj.shapeKind === "rect") {
+          return `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+            <rect x="${sw/2}" y="${sw/2}" width="${Math.max(1, w - sw)}" height="${Math.max(1, h - sw)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />
+          </svg>`;
+        }
+        if (obj.shapeKind === "circle") {
+          return `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+            <ellipse cx="${w/2}" cy="${h/2}" rx="${Math.max(1, (w - sw)/2)}" ry="${Math.max(1, (h - sw)/2)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />
+          </svg>`;
+        }
+        if (obj.shapeKind === "polygon") {
+          const sides = Math.max(3, Math.min(24, Number(obj.sides) || 6));
+          const cx = w / 2, cy = h / 2;
+          const rx = Math.max(2, (w - sw * 2) / 2);
+          const ry = Math.max(2, (h - sw * 2) / 2);
+          const pts = [];
+          for (let i = 0; i < sides; i++) {
+            const ang = (Math.PI * 2 * i) / sides - Math.PI / 2;
+            pts.push(`${(cx + rx * Math.cos(ang)).toFixed(1)},${(cy + ry * Math.sin(ang)).toFixed(1)}`);
+          }
+          return `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+            <polygon points="${pts.join(" ")}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />
+          </svg>`;
+        }
+        const spikes = Math.max(3, Math.min(24, Number(obj.sides) || 5));
+        const cx = w / 2, cy = h / 2;
+        const outerR = Math.max(4, Math.min(w, h) / 2 - sw);
+        const innerR = outerR * 0.45;
+        const pts = [];
+        for (let i = 0; i < spikes * 2; i++) {
+          const r = i % 2 === 0 ? outerR : innerR;
+          const ang = (Math.PI * i) / spikes - Math.PI / 2;
+          pts.push(`${(cx + r * Math.cos(ang)).toFixed(1)},${(cy + r * Math.sin(ang)).toFixed(1)}`);
+        }
+        return `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+          <polygon points="${pts.join(" ")}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />
+        </svg>`;
+      }
+
+      function loadDrawingForPage() {
+        const page = getActivePage();
+        drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+        if (page && page.drawing) {
+          const img = new Image();
+          img.onload = () => {
+            drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+            drawCtx.drawImage(img, 0, 0);
+          };
+          img.src = page.drawing;
+        }
+      }
+
+      function renderObjects() {
+        const page = getActivePage();
+        objectsLayer.innerHTML = "";
+        if (!page) return;
+
+        page.objects.forEach(obj => {
+          const el = document.createElement("div");
+          el.className = "wiki-obj" + (isEditorMode ? " editable" : "") + (isEditorMode && obj.id === selectedId ? " selected" : "");
+          el.dataset.id = obj.id;
+          el.style.left = `${obj.x}px`;
+          el.style.top = `${obj.y}px`;
+          el.style.width = `${obj.w}px`;
+          el.style.height = `${obj.h}px`;
+          el.style.transform = `rotate(${obj.rot || 0}deg)`;
+          el.style.opacity = obj.opacity ?? 1;
+          el.style.mixBlendMode = obj.blendMode || "normal";
+
+          if (obj.type === "text") {
+            el.style.backgroundColor = obj.bgColor || "#FFFFFF";
+            el.style.border = `2px solid ${obj.borderColor || "#111111"}`;
+            el.style.padding = "10px";
+            el.style.overflow = "auto";
+            const mdWrap = document.createElement("div");
+            mdWrap.className = "md-content text-sm";
+            mdWrap.innerHTML = typeof marked !== "undefined" ? marked.parse(obj.content || "") : (obj.content || "");
+            el.appendChild(mdWrap);
+          } else if (obj.type === "image") {
+            const img = document.createElement("img");
+            img.src = obj.src || "https://placehold.co/300x200/FFFFFF/111111?text=IMAGE";
+            img.alt = "Wiki asset";
+            img.draggable = false;
+            img.className = "w-full h-full object-contain pointer-events-none block";
+            img.onerror = () => { img.src = "https://placehold.co/300x200/FFFFFF/E63946?text=IMG+ERROR"; };
+            el.appendChild(img);
+          } else if (obj.type === "shape") {
+            el.innerHTML = buildShapeSVG(obj);
+          }
+
+          if (isEditorMode) {
+            el.addEventListener("pointerdown", (e) => {
+              if (isDrawMode || pendingPlace) return;
+              if (e.target.classList.contains("handle")) return;
+              e.stopPropagation();
+              selectObject(obj.id);
+              startMoveDrag(e, obj, el);
+            });
+
+            if (obj.id === selectedId) {
+              const rotLine = document.createElement("div");
+              rotLine.className = "handle-rot-line";
+              el.appendChild(rotLine);
+
+              const rotHandle = document.createElement("div");
+              rotHandle.className = "handle handle-rot";
+              rotHandle.title = "Drag to rotate";
+              rotHandle.addEventListener("pointerdown", (e) => {
+                e.stopPropagation();
+                startRotateDrag(e, obj, el);
+              });
+              el.appendChild(rotHandle);
+
+              ["nw", "ne", "sw", "se"].forEach(corner => {
+                const h = document.createElement("div");
+                h.className = `handle handle-${corner}`;
+                h.addEventListener("pointerdown", (e) => {
+                  e.stopPropagation();
+                  startResizeDrag(e, obj, el, corner);
+                });
+                el.appendChild(h);
+              });
+            }
+          }
+
+          objectsLayer.appendChild(el);
+        });
+      }
+
+      function getStageScale() {
+        const rect = canvasStage.getBoundingClientRect();
+        return {
+          scaleX: drawCanvas.width / rect.width,
+          scaleY: drawCanvas.height / rect.height
+        };
+      }
+
+      function getStageCoords(clientX, clientY) {
+        const rect = canvasStage.getBoundingClientRect();
+        const { scaleX, scaleY } = getStageScale();
+        return {
+          x: (clientX - rect.left) * scaleX,
+          y: (clientY - rect.top) * scaleY
+        };
+      }
+
+      canvasStage.addEventListener("pointerdown", (e) => {
+        if (!isEditorMode || isDrawMode) return;
+
+        if (pendingPlace) {
+          e.stopPropagation();
+          const pt = getStageCoords(e.clientX, e.clientY);
+          const page = getActivePage();
+          let newObj;
+
+          if (pendingPlace.type === "text") {
+            const w = 320, h = 150;
+            newObj = {
+              id: uid("txt"), type: "text",
+              x: Math.round(pt.x - w / 2), y: Math.round(pt.y - h / 2),
+              w, h, rot: 0, opacity: 1, blendMode: "normal",
+              bgColor: "#FFFFFF", borderColor: "#111111",
+              content: "## New Note\nWrite **Markdown** here..."
+            };
+          } else if (pendingPlace.type === "image") {
+            const w = 240, h = 180;
+            newObj = {
+              id: uid("img"), type: "image",
+              x: Math.round(pt.x - w / 2), y: Math.round(pt.y - h / 2),
+              w, h, rot: 0, opacity: 1, blendMode: "normal",
+              src: pendingPlace.src
+            };
+          } else {
+            const w = 130, h = 130;
+            newObj = {
+              id: uid("shp"), type: "shape", shapeKind: pendingPlace.shapeKind,
+              x: Math.round(pt.x - w / 2), y: Math.round(pt.y - h / 2),
+              w, h, rot: 0, opacity: 1, blendMode: "normal",
+              fill: "#0199CC", stroke: "#111111", sides: pendingPlace.sides || 5
+            };
+          }
+
+          page.objects.push(newObj);
+          cancelPlaceMode();
+          inspMinimized = false;
+          selectObject(newObj.id);
+          return;
+        }
+
+        selectObject(null);
+      });
+      function startMoveDrag(e, obj, el) {
+        const { scaleX, scaleY } = getStageScale();
+        const startX = e.clientX, startY = e.clientY;
+        const origX = obj.x, origY = obj.y;
+        el.setPointerCapture(e.pointerId);
+
+        const onMove = (ev) => {
+          obj.x = Math.round(origX + (ev.clientX - startX) * scaleX);
+          obj.y = Math.round(origY + (ev.clientY - startY) * scaleY);
+          el.style.left = `${obj.x}px`;
+          el.style.top = `${obj.y}px`;
+          updateInspectorCoords(obj);
+        };
+        const onUp = () => {
+          el.removeEventListener("pointermove", onMove);
+          el.removeEventListener("pointerup", onUp);
+          el.removeEventListener("pointercancel", onUp);
+        };
+        el.addEventListener("pointermove", onMove);
+        el.addEventListener("pointerup", onUp);
+        el.addEventListener("pointercancel", onUp);
+      }
+
+      function startResizeDrag(e, obj, el, corner) {
+        const { scaleX, scaleY } = getStageScale();
+        const startX = e.clientX, startY = e.clientY;
+        const origX = obj.x, origY = obj.y, origW = obj.w, origH = obj.h;
+        e.target.setPointerCapture(e.pointerId);
+
+        const onMove = (ev) => {
+          const dx = (ev.clientX - startX) * scaleX;
+          const dy = (ev.clientY - startY) * scaleY;
+          if (corner.includes("e")) obj.w = Math.max(40, Math.round(origW + dx));
+          if (corner.includes("s")) obj.h = Math.max(30, Math.round(origH + dy));
+          if (corner.includes("w")) {
+            const nw = Math.max(40, Math.round(origW - dx));
+            obj.x = origX + (origW - nw);
+            obj.w = nw;
+          }
+          if (corner.includes("n")) {
+            const nh = Math.max(30, Math.round(origH - dy));
+            obj.y = origY + (origH - nh);
+            obj.h = nh;
+          }
+          el.style.left = `${obj.x}px`;
+          el.style.top = `${obj.y}px`;
+          el.style.width = `${obj.w}px`;
+          el.style.height = `${obj.h}px`;
+          updateInspectorCoords(obj);
+        };
+        const onUp = () => {
+          e.target.removeEventListener("pointermove", onMove);
+          e.target.removeEventListener("pointerup", onUp);
+          e.target.removeEventListener("pointercancel", onUp);
+          if (obj.type === "shape") renderObjects();
+        };
+        e.target.addEventListener("pointermove", onMove);
+        e.target.addEventListener("pointerup", onUp);
+        e.target.addEventListener("pointercancel", onUp);
+      }
+
+      function startRotateDrag(e, obj, el) {
+        const rect = el.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        e.target.setPointerCapture(e.pointerId);
+
+        const onMove = (ev) => {
+          const ang = Math.atan2(ev.clientY - cy, ev.clientX - cx) * (180 / Math.PI) + 90;
+          obj.rot = Math.round(ang);
+          el.style.transform = `rotate(${obj.rot}deg)`;
+          updateInspectorCoords(obj);
+        };
+        const onUp = () => {
+          e.target.removeEventListener("pointermove", onMove);
+          e.target.removeEventListener("pointerup", onUp);
+          e.target.removeEventListener("pointercancel", onUp);
+        };
+        e.target.addEventListener("pointermove", onMove);
+        e.target.addEventListener("pointerup", onUp);
+        e.target.addEventListener("pointercancel", onUp);
+      }
+
+      function selectObject(id) {
+        selectedId = id;
+        renderObjects();
+        renderInspector();
+        syncPanelVisibility();
+      }
+
+      function getSelectedObject() {
+        const page = getActivePage();
+        return page ? page.objects.find(o => o.id === selectedId) : null;
+      }
+
+      function updateInspectorCoords(obj) {
+        const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+        setV("inspX", obj.x);
+        setV("inspY", obj.y);
+        setV("inspW", obj.w);
+        setV("inspH", obj.h);
+        setV("inspRot", obj.rot || 0);
+      }
+      function renderInspector() {
+        const obj = getSelectedObject();
+        if (!isEditorMode || !obj) return;
+        inspTitle.textContent = `INSPECTOR · ${obj.type.toUpperCase()}`;
+
+        const blendOptions = ["normal", "multiply", "screen", "overlay", "darken", "lighten"]
+          .map(m => `<option value="${m}" ${obj.blendMode === m ? "selected" : ""}>${m}</option>`).join("");
+
+        let html = `
+          <div class="grid grid-cols-2 gap-2">
+            <label>X <input id="inspX" class="inp mt-0.5" type="number" value="${obj.x}" /></label>
+            <label>Y <input id="inspY" class="inp mt-0.5" type="number" value="${obj.y}" /></label>
+            <label>Width <input id="inspW" class="inp mt-0.5" type="number" min="20" value="${obj.w}" /></label>
+            <label>Height <input id="inspH" class="inp mt-0.5" type="number" min="20" value="${obj.h}" /></label>
+          </div>
+          <label>Rotation (deg) <input id="inspRot" class="inp mt-0.5" type="number" value="${obj.rot || 0}" /></label>
+          <div class="grid grid-cols-2 gap-2">
+            <label>Overlay / Blend
+              <select id="inspBlend" class="inp mt-0.5">${blendOptions}</select>
+            </label>
+            <label>Opacity (<span id="inspOpVal">${Math.round((obj.opacity ?? 1) * 100)}%</span>)
+              <input id="inspOp" type="range" min="0.05" max="1" step="0.05" value="${obj.opacity ?? 1}" class="mt-2" />
+            </label>
+          </div>
+        `;
+
+        if (obj.type === "text") {
+          html += `
+            <hr class="border-[#E5E7EB]" />
+            <label class="font-bold text-[#0199CC]">Markdown Content
+              <textarea id="inspContent" class="inp mt-1 min-h-[120px] resize-y">${obj.content || ""}</textarea>
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <label>BG Color <input id="inspBg" class="inp mt-0.5 !p-0.5 h-8" type="color" value="${obj.bgColor || "#FFFFFF"}" /></label>
+              <label>Border <input id="inspBorder" class="inp mt-0.5 !p-0.5 h-8" type="color" value="${obj.borderColor || "#111111"}" /></label>
+            </div>
+          `;
+        } else if (obj.type === "image") {
+          html += `
+            <hr class="border-[#E5E7EB]" />
+            <label class="font-bold text-[#0199CC]">Image Source (URL)
+              <input id="inspSrc" class="inp mt-1" type="text" value="${(obj.src || "").startsWith("data:") ? "" : (obj.src || "")}" placeholder="Paste URL or upload below" />
+            </label>
+            <button id="btnInspUpload" class="btn w-full">Replace from Device</button>
+          `;
+        } else if (obj.type === "shape") {
+          html += `
+            <hr class="border-[#E5E7EB]" />
+            <div class="grid grid-cols-2 gap-2">
+              <label>Fill <input id="inspFill" class="inp mt-0.5 !p-0.5 h-8" type="color" value="${obj.fill || "#0199CC"}" /></label>
+              <label>Stroke <input id="inspStroke" class="inp mt-0.5 !p-0.5 h-8" type="color" value="${obj.stroke || "#111111"}" /></label>
+            </div>
+          `;
+          if (obj.shapeKind === "polygon" || obj.shapeKind === "star") {
+            html += `
+              <label class="font-bold text-[#0199CC]">${obj.shapeKind === "star" ? "Star Points" : "Polygon Sides"}
+                <input id="inspSides" class="inp mt-1" type="number" min="3" max="24" value="${obj.sides || (obj.shapeKind === "star" ? 5 : 6)}" />
+              </label>
+            `;
+          }
+        }
+
+        html += `
+          <hr class="border-[#E5E7EB]" />
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btnInspDup" class="btn">Duplicate</button>
+            <button id="btnInspDel" class="btn btn-red">Delete</button>
+            <button id="btnInspFwd" class="btn">Bring Fwd</button>
+            <button id="btnInspBck" class="btn">Send Back</button>
+          </div>
+        `;
+
+        inspBody.innerHTML = html;
+
+        const bind = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
+        bind("inspX", "input", e => { obj.x = Number(e.target.value) || 0; renderObjects(); });
+        bind("inspY", "input", e => { obj.y = Number(e.target.value) || 0; renderObjects(); });
+        bind("inspW", "input", e => { obj.w = Math.max(20, Number(e.target.value) || 20); renderObjects(); });
+        bind("inspH", "input", e => { obj.h = Math.max(20, Number(e.target.value) || 20); renderObjects(); });
+        bind("inspRot", "input", e => { obj.rot = Number(e.target.value) || 0; renderObjects(); });
+        bind("inspBlend", "change", e => { obj.blendMode = e.target.value; renderObjects(); });
+        bind("inspOp", "input", e => {
+          obj.opacity = Number(e.target.value);
+          document.getElementById("inspOpVal").textContent = `${Math.round(obj.opacity * 100)}%`;
+          renderObjects();
+        });
+        bind("inspContent", "input", e => { obj.content = e.target.value; renderObjects(); });
+        bind("inspBg", "input", e => { obj.bgColor = e.target.value; renderObjects(); });
+        bind("inspBorder", "input", e => { obj.borderColor = e.target.value; renderObjects(); });
+        bind("inspSrc", "change", e => { if (e.target.value.trim()) { obj.src = e.target.value.trim(); renderObjects(); } });
+        bind("btnInspUpload", "click", () => { pendingImgReplaceId = obj.id; inspectorImgInput.click(); });
+        bind("inspFill", "input", e => { obj.fill = e.target.value; renderObjects(); });
+        bind("inspStroke", "input", e => { obj.stroke = e.target.value; renderObjects(); });
+        bind("inspSides", "input", e => {
+          obj.sides = Math.max(3, Math.min(24, Number(e.target.value) || 3));
+          renderObjects();
+        });
+        bind("btnInspDup", "click", () => {
+          const page = getActivePage();
+          const clone = structuredClone(obj);
+          clone.id = uid("obj");
+          clone.x += 24;
+          clone.y += 24;
+          page.objects.push(clone);
+          selectObject(clone.id);
+        });
+        bind("btnInspDel", "click", () => {
+          const page = getActivePage();
+          page.objects = page.objects.filter(o => o.id !== obj.id);
+          selectObject(null);
+        });
+        bind("btnInspFwd", "click", () => {
+          const page = getActivePage();
+          const idx = page.objects.findIndex(o => o.id === obj.id);
+          if (idx > -1 && idx < page.objects.length - 1) {
+            [page.objects[idx], page.objects[idx + 1]] = [page.objects[idx + 1], page.objects[idx]];
+            renderObjects();
+          }
+        });
+        bind("btnInspBck", "click", () => {
+          const page = getActivePage();
+          const idx = page.objects.findIndex(o => o.id === obj.id);
+          if (idx > 0) {
+            [page.objects[idx], page.objects[idx - 1]] = [page.objects[idx - 1], page.objects[idx]];
+            renderObjects();
+          }
+        });
+      }
+
+      function renderAssets() {
+        assetsGrid.innerHTML = "";
+        if (!state.assets.length) {
+          assetsGrid.innerHTML = `<div class="col-span-2 text-xs text-[#555555] p-3 border-2 border-dashed border-[#D1D5DB] text-center">No assets stored yet.</div>`;
+          return;
+        }
+        state.assets.forEach(asset => {
+          const card = document.createElement("div");
+          card.className = "border-2 border-[#111111] bg-[#FFFFFF] flex flex-col cursor-pointer hover:border-[#0199CC]";
+          card.innerHTML = `
+            <img src="${asset.dataUrl}" alt="${asset.name}" class="w-full h-20 object-contain bg-[#F5F6F8] p-1" />
+            <div class="flex items-center justify-between px-1.5 py-1 border-t-2 border-[#111111] text-[10px]">
+              <span class="truncate max-w-[85px] font-bold" title="${asset.name}">${asset.name}</span>
+              <button class="text-[#E63946] font-bold px-1" data-del="${asset.id}">✕</button>
+            </div>
+          `;
+          card.addEventListener("click", (e) => {
+            if (e.target.dataset.del) {
+              state.assets = state.assets.filter(a => a.id !== e.target.dataset.del);
+              renderAssets();
+              return;
+            }
+            assetsMinimized = true;
+            syncPanelVisibility();
+            enterPlaceMode({ type: "image", src: asset.dataUrl, label: "Image" });
+          });
+          assetsGrid.appendChild(card);
+        });
+      }
+      function handleImageFiles(files, enterPlace = true) {
+        Array.from(files).forEach((file, idx) => {
+          if (!file.type.startsWith("image/")) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const dataUrl = ev.target.result;
+            state.assets.unshift({ id: uid("asset"), name: file.name || "image.png", dataUrl });
+            renderAssets();
+            if (enterPlace && isEditorMode && idx === 0) {
+              enterPlaceMode({ type: "image", src: dataUrl, label: "Image" });
+            }
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      window.addEventListener("paste", (e) => {
+        if (!isEditorMode) return;
+        const items = e.clipboardData?.items || [];
+        for (const item of items) {
+          if (item.type.startsWith("image/")) {
+            const file = item.getAsFile();
+            if (file) handleImageFiles([file], true);
+          }
+        }
+      });
+
+      canvasViewport.addEventListener("dragover", (e) => {
+        if (!isEditorMode) return;
+        e.preventDefault();
+        canvasViewport.classList.add("drag-over");
+      });
+      canvasViewport.addEventListener("dragleave", () => canvasViewport.classList.remove("drag-over"));
+      canvasViewport.addEventListener("drop", (e) => {
+        canvasViewport.classList.remove("drag-over");
+        if (!isEditorMode) return;
+        e.preventDefault();
+        if (e.dataTransfer?.files?.length) handleImageFiles(e.dataTransfer.files, true);
+      });
+
+      canvasViewport.addEventListener("touchmove", (e) => {
+        if (isDrawMode) e.preventDefault();
+      }, { passive: false });
+
+      function updateHSLPreview() {
+        valH.textContent = brushH;
+        valS.textContent = `${brushS}%`;
+        valL.textContent = `${brushL}%`;
+        valSize.textContent = `${brushSize}px`;
+        hslPreview.style.backgroundColor = isEraser ? "#FFFFFF" : `hsl(${brushH}, ${brushS}%, ${brushL}%)`;
+      }
+      updateHSLPreview();
+
+      slH.addEventListener("input", e => { brushH = Number(e.target.value); updateHSLPreview(); });
+      slS.addEventListener("input", e => { brushS = Number(e.target.value); updateHSLPreview(); });
+      slL.addEventListener("input", e => { brushL = Number(e.target.value); updateHSLPreview(); });
+      slSize.addEventListener("input", e => { brushSize = Number(e.target.value); updateHSLPreview(); });
+
+      btnEraser.addEventListener("click", () => {
+        isEraser = !isEraser;
+        btnEraser.textContent = `Eraser: ${isEraser ? "ON" : "OFF"}`;
+        btnEraser.classList.toggle("btn-active", isEraser);
+        updateHSLPreview();
+      });
+
+      btnStabilizer.addEventListener("click", () => {
+        stabilizerOn = !stabilizerOn;
+        btnStabilizer.textContent = `Stabilizer: ${stabilizerOn ? "ON" : "OFF"}`;
+        btnStabilizer.classList.toggle("btn-active", stabilizerOn);
+      });
+
+      let drawingNow = false;
+      let activePointerId = null;
+      let lastPt = null;
+      let smoothPt = null;
+
+      function getDrawPoint(e) {
+        const rect = drawCanvas.getBoundingClientRect();
+        const scaleX = drawCanvas.width / rect.width;
+        const scaleY = drawCanvas.height / rect.height;
+        return {
+          x: (e.clientX - rect.left) * scaleX,
+          y: (e.clientY - rect.top) * scaleY
+        };
+      }
+
+      drawCanvas.addEventListener("pointerdown", (e) => {
+        if (!isDrawMode) return;
+        e.preventDefault();
+        e.stopPropagation();
+        drawingNow = true;
+        activePointerId = e.pointerId;
+        drawCanvas.setPointerCapture(e.pointerId);
+
+        const pt = getDrawPoint(e);
+        lastPt = pt;
+        smoothPt = { ...pt };
+
+        drawCtx.lineCap = "round";
+        drawCtx.lineJoin = "round";
+        drawCtx.lineWidth = brushSize;
+        drawCtx.globalCompositeOperation = isEraser ? "destination-out" : "source-over";
+        drawCtx.strokeStyle = `hsl(${brushH}, ${brushS}%, ${brushL}%)`;
+        drawCtx.fillStyle = `hsl(${brushH}, ${brushS}%, ${brushL}%)`;
+
+        drawCtx.beginPath();
+        drawCtx.arc(pt.x, pt.y, brushSize / 2, 0, Math.PI * 2);
+        drawCtx.fill();
+      }, { passive: false });
+
+      drawCanvas.addEventListener("pointermove", (e) => {
+        if (!drawingNow || !isDrawMode || e.pointerId !== activePointerId) return;
+        e.preventDefault();
+        const raw = getDrawPoint(e);
+        let target = raw;
+        if (stabilizerOn && smoothPt) {
+          smoothPt.x += (raw.x - smoothPt.x) * 0.35;
+          smoothPt.y += (raw.y - smoothPt.y) * 0.35;
+          target = smoothPt;
+        }
+        drawCtx.beginPath();
+        drawCtx.moveTo(lastPt.x, lastPt.y);
+        drawCtx.lineTo(target.x, target.y);
+        drawCtx.stroke();
+        lastPt = { ...target };
+      }, { passive: false });
+
+      function stopDrawing(e) {
+        if (!drawingNow || (e && e.pointerId !== undefined && e.pointerId !== activePointerId)) return;
+        drawingNow = false;
+        activePointerId = null;
+        drawCtx.globalCompositeOperation = "source-over";
+        const page = getActivePage();
+        if (page) page.drawing = drawCanvas.toDataURL("image/png");
+      }
+      drawCanvas.addEventListener("pointerup", stopDrawing);
+      drawCanvas.addEventListener("pointercancel", stopDrawing);
+
+      btnMinDraw.addEventListener("click", () => { drawMinimized = true; syncPanelVisibility(); });
+      drawChip.addEventListener("click", () => { drawMinimized = false; syncPanelVisibility(); });
+
+      btnMinInsp.addEventListener("click", () => { inspMinimized = true; syncPanelVisibility(); });
+      inspChip.addEventListener("click", () => { inspMinimized = false; syncPanelVisibility(); });
+      btnCloseInsp.addEventListener("click", () => selectObject(null));
+
+      btnMinAssets.addEventListener("click", () => { assetsMinimized = true; syncPanelVisibility(); });
+      assetsChip.addEventListener("click", () => { assetsMinimized = false; syncPanelVisibility(); });
+      btnCloseAssets.addEventListener("click", () => { assetsOpen = false; assetsMinimized = false; syncPanelVisibility(); });
+
+           btnAuthToggle.addEventListener("click", async () => {
+        if (isEditorMode) {
+          if (window.cloudWiki) await window.cloudWiki.logout().catch(() => {});
+          isEditorMode = false;
+          syncModeUI();
+          return;
+        }
+        const email = prompt("Editor Email:");
+        if (!email) return;
+        const pass = prompt("Editor Password:");
+        if (!pass) return;
+        try {
+          if (window.cloudWiki) await window.cloudWiki.login(email.trim(), pass);
+          isEditorMode = true;
+          syncModeUI();
+        } catch {
+          alert("wrong email or password Editor!");
+        }
+      });
+
+      if (window.cloudWiki && window.cloudWiki.onAuth) {
+        window.cloudWiki.onAuth((user) => {
+          isEditorMode = !!user;
+          syncModeUI();
+        });
+      }
+      btnSave.addEventListener("click", saveState);
+      btnInfo.addEventListener("click", () => infoModal.classList.remove("hidden"));
+      btnCloseInfo.addEventListener("click", () => infoModal.classList.add("hidden"));
+      infoModal.addEventListener("click", (e) => { if (e.target === infoModal) infoModal.classList.add("hidden"); });
+
+      btnSelectTool.addEventListener("click", () => { cancelPlaceMode(); setDrawMode(false); });
+      btnCancelPlace.addEventListener("click", cancelPlaceMode);
+      window.addEventListener("keydown", (e) => { if (e.key === "Escape") cancelPlaceMode(); });
+
+      btnAddText.addEventListener("click", () => enterPlaceMode({ type: "text", label: "Text / Markdown", btnId: "btnAddText" }));
+      btnAddRect.addEventListener("click", () => enterPlaceMode({ type: "shape", shapeKind: "rect", label: "Rectangle", btnId: "btnAddRect" }));
+      btnAddCircle.addEventListener("click", () => enterPlaceMode({ type: "shape", shapeKind: "circle", label: "Circle", btnId: "btnAddCircle" }));
+      btnAddPoly.addEventListener("click", () => enterPlaceMode({ type: "shape", shapeKind: "polygon", sides: 6, label: "Polygon (6)", btnId: "btnAddPoly" }));
+      btnAddStar.addEventListener("click", () => enterPlaceMode({ type: "shape", shapeKind: "star", sides: 5, label: "Star (5)", btnId: "btnAddStar" }));
+
+      btnToggleDraw.addEventListener("click", () => setDrawMode(!isDrawMode));
+      btnClearDraw.addEventListener("click", () => {
+        drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+        const page = getActivePage();
+        if (page) page.drawing = null;
+      });
+
+      btnImportImg.addEventListener("click", () => fileImportInput.click());
+      btnUploadAsset.addEventListener("click", () => fileImportInput.click());
+      fileImportInput.addEventListener("change", (e) => {
+        if (e.target.files?.length) handleImageFiles(e.target.files, true);
+        fileImportInput.value = "";
+      });
+
+      inspectorImgInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file || !pendingImgReplaceId) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const page = getActivePage();
+          const obj = page.objects.find(o => o.id === pendingImgReplaceId);
+          if (obj) {
+            obj.src = ev.target.result;
+            state.assets.unshift({ id: uid("asset"), name: file.name || "image.png", dataUrl: ev.target.result });
+            renderAssets();
+            renderObjects();
+          }
+          pendingImgReplaceId = null;
+        };
+        reader.readAsDataURL(file);
+        inspectorImgInput.value = "";
+      });
+
+      btnToggleAssets.addEventListener("click", () => {
+        assetsOpen = !assetsOpen;
+        assetsMinimized = false;
+        if (assetsOpen) renderAssets();
+        syncPanelVisibility();
+      });
+
+      pageSelect.addEventListener("change", (e) => {
+        if (isEditorMode) {
+          const prev = getActivePage();
+          if (prev) prev.drawing = drawCanvas.toDataURL("image/png");
+        }
+        state.activePageId = e.target.value;
+        selectedId = null;
+        renderObjects();
+        syncPanelVisibility();
+        loadDrawingForPage();
+      });
+
+      btnNewPage.addEventListener("click", () => {
+        const title = prompt("New Wiki Page Title:", `Page ${state.pages.length + 1}`);
+        if (!title || !title.trim()) return;
+        const page = {
+          id: uid("page"),
+          title: title.trim(),
+          drawing: null,
+          objects: [
+            {
+              id: uid("txt"), type: "text",
+              x: 48, y: 48, w: 380, h: 150, rot: 0,
+              opacity: 1, blendMode: "normal",
+              bgColor: "#FFFFFF", borderColor: "#111111",
+              content: `# ${title.trim()}\n\nStart writing your **Markdown** lore here...`
+            }
+          ]
+        };
+        state.pages.push(page);
+        state.activePageId = page.id;
+        renderPageSelect();
+        selectObject(page.objects[0].id);
+        loadDrawingForPage();
+      });
+
+      btnDeletePage.addEventListener("click", () => {
+        if (state.pages.length <= 1) return;
+        state.pages = state.pages.filter(p => p.id !== state.activePageId);
+        state.activePageId = state.pages[0].id;
+        selectedId = null;
+        renderPageSelect();
+        renderObjects();
+        syncPanelVisibility();
+        loadDrawingForPage();
+      });
+
+      renderPageSelect();
+      renderAssets();
+      loadDrawingForPage();
+      syncModeUI();
+      if (window.cloudWiki) {
+  window.cloudWiki.load().then((remote) => {
+    if (remote && Array.isArray(remote.pages) && remote.pages.length) {
+      state = remote;
+      renderPageSelect();
+      renderAssets();
+      loadDrawingForPage();
+      syncModeUI();
+    }
+  }).catch(() => {});
+}
+
+    })();
+  </script>
+</body>
+</html>
