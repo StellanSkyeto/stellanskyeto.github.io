@@ -23,7 +23,7 @@ function toggleMenu() {
 }
 
 // ==========================================================================
-// 3. Hàm tiếng mèo kêu & đổi biểu cảm Skyeto
+// 3. Hàm phát âm thanh burenyuu & đổi biểu cảm Skyeto
 // ==========================================================================
 function makeMeow() {
     const bubble = document.getElementById("speech-bubble");
@@ -32,22 +32,9 @@ function makeMeow() {
     bubble.style.visibility = "visible";
     mascotImg.src = "assets/skyeto-meow.png";
     
-    const context = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = context.createOscillator();
-    const gain = context.createGain();
-    
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(850, context.currentTime); 
-    osc.frequency.exponentialRampToValueAtTime(1250, context.currentTime + 0.15); 
-    
-    gain.gain.setValueAtTime(0.08, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, context.currentTime + 0.18);
-    
-    osc.connect(gain);
-    gain.connect(context.destination);
-    
-    osc.start();
-    osc.stop(context.currentTime + 0.18);
+    const audio = new Audio("assets/sounds/burenyuu.wav");
+    audio.currentTime = 0;
+    audio.play().catch(err => console.log("Audio play error:", err));
 
     setTimeout(() => {
         bubble.style.visibility = "hidden";
