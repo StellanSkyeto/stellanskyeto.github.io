@@ -25,7 +25,7 @@ function toggleMenu() {
 // ==========================================================================
 // 3. Hàm phát âm thanh burenyuu & đổi biểu cảm Skyeto
 // ==========================================================================
-function makeMeow() {
+function playBurenyuu() {
     const bubble = document.getElementById("speech-bubble");
     const mascotImg = document.getElementById("skyeto-mascot");
     
