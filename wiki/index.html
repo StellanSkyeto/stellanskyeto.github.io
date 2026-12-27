@@ -326,7 +326,7 @@
     const auth = getAuth(app);
     const wikiRef = ref(db, "wikis/stellars-fallen");
 
-    window.cloudWiki = {
+        window.cloudWiki = {
       async load() {
         const snap = await get(wikiRef);
         return snap.exists() ? snap.val().payload : null;
@@ -344,6 +344,8 @@
         return onAuthStateChanged(auth, cb);
       }
     };
+
+    window.dispatchEvent(new Event("cloudWikiReady"));
   </script>
 </head>
 <body class="flex flex-col h-screen w-screen overflow-hidden">
@@ -570,36 +572,25 @@
       let stabilizerOn = true;
 
       function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return structuredClone(defaultState);
-          const parsed = JSON.parse(raw);
-          return parsed.pages && parsed.pages.length ? parsed : structuredClone(defaultState);
-        } catch {
-          return structuredClone(defaultState);
-        }
-      }
+  return structuredClone(defaultState);
+}
 
-      function saveState() {
-    const page = getActivePage();
-    if (page) page.drawing = drawCanvas.toDataURL("image/png");
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      showSaveStatus("SAVED LOCAL");
-      if (window.cloudWiki) {
-        showSaveStatus("SAVING...");
-        window.cloudWiki.save(state)
-          .then(() => showSaveStatus("RTDB SAVED!"))
-          .catch((err) => {
-            console.error("RTDB save error:", err);
-            showSaveStatus("RTDB ERR", true);
-          });
-      }
-    } catch (err) {
-      console.error(err);
-      showSaveStatus("STORAGE FULL", true);
-    }
-      }
+async function saveState() {
+  const page = getActivePage();
+  if (page) page.drawing = drawCanvas.toDataURL("image/png");
+  if (!window.cloudWiki) {
+    showSaveStatus("NO CLOUD", true);
+    return;
+  }
+  try {
+    showSaveStatus("SAVING...");
+    await window.cloudWiki.save(state);
+    showSaveStatus("RTDB SAVED!");
+  } catch (err) {
+    console.error("RTDB save error:", err);
+    showSaveStatus("RTDB ERR", true);
+  }
+}
       function getActivePage() {
         return state.pages.find(p => p.id === state.activePageId) || state.pages[0];
       }
@@ -920,8 +911,8 @@
       function getStageScale() {
         const rect = canvasStage.getBoundingClientRect();
         return {
-          scaleX: drawCanvas.width / rect.width,
-          scaleY: drawCanvas.height / rect.height
+          scaleX: 1200 / rect.width,
+          scaleY: 900 / rect.height
         };
       }
 
@@ -1408,13 +1399,25 @@
           alert("wrong email or password Editor!");
         }
       });
-
-      if (window.cloudWiki && window.cloudWiki.onAuth) {
+                  function bindCloudWiki() {
+        if (!window.cloudWiki) return;
         window.cloudWiki.onAuth((user) => {
           isEditorMode = !!user;
           syncModeUI();
         });
+        window.cloudWiki.load().then((remote) => {
+          if (remote && Array.isArray(remote.pages) && remote.pages.length) {
+            state = remote;
+            renderPageSelect();
+            renderAssets();
+            loadDrawingForPage();
+            syncModeUI();
+          }
+        }).catch((err) => console.error("RTDB load error:", err));
       }
+
+      bindCloudWiki();
+      window.addEventListener("cloudWikiReady", bindCloudWiki, { once: true });
       btnSave.addEventListener("click", saveState);
       btnInfo.addEventListener("click", () => infoModal.classList.remove("hidden"));
       btnCloseInfo.addEventListener("click", () => infoModal.classList.add("hidden"));
@@ -1521,18 +1524,6 @@
       renderAssets();
       loadDrawingForPage();
       syncModeUI();
-      if (window.cloudWiki) {
-  window.cloudWiki.load().then((remote) => {
-    if (remote && Array.isArray(remote.pages) && remote.pages.length) {
-      state = remote;
-      renderPageSelect();
-      renderAssets();
-      loadDrawingForPage();
-      syncModeUI();
-    }
-  }).catch(() => {});
-}
-
     })();
   </script>
 </body>
