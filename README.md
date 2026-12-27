@@ -1,12 +1,20 @@
 # stellanskyeto.github.io
-STELLAN SKYETO OFFICIAL WEBSITE !!!
 
-This is the source code for my website. I'm new to programming and I've used a little bit of AI too, hehe >:3
+**STELLAN SKYETO OFFICIAL WEBSITE !!!**
 
-https://guns.lol/stellanskyeto
+> This is the source code for my website. I'm new to programming and I've used a little bit of AI too, hehe >:3
 
-## Repository layout
+- **Links:** [guns.lol/stellanskyeto](https://guns.lol/stellanskyeto) · [Live Site](https://stellanskyeto.github.io/)
 
-- `index.html`, `style.css`, and `script.js` are the main website.
-- `assets/` contains shared images and fonts.
-- `leuyvu/`, `onetextwall/`, `piano/`, and `wordle/` contain standalone pages and their files.
+---
+
+## Repository Layout
+
+| Path | Description |
+| :--- | :--- |
+| `index.html`, `style.css`, `script.js` | Main website files |
+| `assets/` | Shared images and fonts |
+| `leuyvu/` | Standalone page and its files |
+| `onetextwall/` | Standalone page and its files |
+| `piano/` | Standalone page and its files |
+| `wordle/` | Standalone page and its files |
