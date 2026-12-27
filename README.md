@@ -4,7 +4,8 @@
 
 > This is the source code for my website. I'm new to programming and I've used a little bit of AI too, hehe >:3
 
-- **Links:** [guns.lol/stellanskyeto](https://guns.lol/stellanskyeto) · [Live Site](https://stellanskyeto.github.io/)
+- **Links:** [guns.lol/stellanskyeto](https://guns.lol/stellanskyeto) ·
+-   [My website](https://stellanskyeto.github.io/)
 
 ---
 
