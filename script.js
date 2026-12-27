@@ -30,7 +30,7 @@ function makeMeow() {
     const mascotImg = document.getElementById("skyeto-mascot");
     
     bubble.style.visibility = "visible";
-    mascotImg.src = "skyeto-meow.png";
+    mascotImg.src = "assets/skyeto-meow.png";
     
     const context = new (window.AudioContext || window.webkitAudioContext)();
     const osc = context.createOscillator();
@@ -51,7 +51,7 @@ function makeMeow() {
 
     setTimeout(() => {
         bubble.style.visibility = "hidden";
-        mascotImg.src = "skyeto-closedmouth.png";
+        mascotImg.src = "assets/skyeto-closedmouth.png";
     }, 1000);
 }
 

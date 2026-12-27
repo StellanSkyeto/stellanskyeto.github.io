@@ -3,23 +3,23 @@
    ========================================================================== */
 @font-face {
     font-family: 'Coolvetica-Rg';
-    src: url('font/Coolvetica Rg.otf') format('opentype');
+    src: url('assets/fonts/Coolvetica Rg.otf') format('opentype');
 }
 @font-face {
     font-family: 'Coolvetica-Cram';
-    src: url('font/Coolvetica Rg Cram.otf') format('opentype');
+    src: url('assets/fonts/Coolvetica Rg Cram.otf') format('opentype');
 }
 @font-face {
     font-family: 'Coolvetica-It';
-    src: url('font/Coolvetica Rg It.otf') format('opentype');
+    src: url('assets/fonts/Coolvetica Rg It.otf') format('opentype');
 }
 @font-face {
     font-family: 'Coolvetica-Cond';
-    src: url('font/Coolvetica Rg Cond.otf') format('opentype');
+    src: url('assets/fonts/Coolvetica Rg Cond.otf') format('opentype');
 }
 @font-face {
     font-family: 'Coolvetica-Hv';
-    src: url('font/Coolvetica Hv Comp.otf') format('opentype');
+    src: url('assets/fonts/Coolvetica Hv Comp.otf') format('opentype');
 }
 
 /* ==========================================================================
