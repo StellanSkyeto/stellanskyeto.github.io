@@ -295,7 +295,7 @@
     }
     #infoModal > div {
       width: 100%;
-      min-width: 520x; 
+      min-width: 520px; 
       min-height: 85vh;
       background: #FFFFFF;
     }
@@ -581,23 +581,25 @@
       }
 
       function saveState() {
-        const page = getActivePage();
-        if (page) page.drawing = drawCanvas.toDataURL("image/png");
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          if (window.cloudWiki) {
-  window.cloudWiki.save(state)
-    .then(() => showSaveStatus("RTDB SAVED!"))
-    .catch(() => showSaveStatus("RTDB ERR", true));
-          }
-
-          showSaveStatus("SAVED!");
-        } catch (err) {
-          console.error(err);
-          showSaveStatus("STORAGE FULL", true);
-        }
+    const page = getActivePage();
+    if (page) page.drawing = drawCanvas.toDataURL("image/png");
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      showSaveStatus("SAVED LOCAL");
+      if (window.cloudWiki) {
+        showSaveStatus("SAVING...");
+        window.cloudWiki.save(state)
+          .then(() => showSaveStatus("RTDB SAVED!"))
+          .catch((err) => {
+            console.error("RTDB save error:", err);
+            showSaveStatus("RTDB ERR", true);
+          });
       }
-
+    } catch (err) {
+      console.error(err);
+      showSaveStatus("STORAGE FULL", true);
+    }
+      }
       function getActivePage() {
         return state.pages.find(p => p.id === state.activePageId) || state.pages[0];
       }
