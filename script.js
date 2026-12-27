@@ -25,6 +25,8 @@ function toggleMenu() {
 // ==========================================================================
 // 3. Hàm phát âm thanh burenyuu & đổi biểu cảm Skyeto
 // ==========================================================================
+const burenyuuAudio = new Audio("assets/sounds/burenyuu.wav");
+
 function playBurenyuu() {
     const bubble = document.getElementById("speech-bubble");
     const mascotImg = document.getElementById("skyeto-mascot");
@@ -32,9 +34,10 @@ function playBurenyuu() {
     bubble.style.visibility = "visible";
     mascotImg.src = "assets/skyeto-meow.png";
     
-    const audio = new Audio("assets/sounds/burenyuu.wav");
-    audio.currentTime = 0;
-    audio.play().catch(err => console.log("Audio play error:", err));
+    burenyuuAudio.currentTime = 0;
+    burenyuuAudio.play().catch(err => {
+        console.log("Audio play error:", err);
+    });
 
     setTimeout(() => {
         bubble.style.visibility = "hidden";
