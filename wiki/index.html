@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>The Stellars Fallen Wiki — Light Prototype</title>
+  <title>The Stellars Fallen Wiki — Advanced Light Prototype</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <style>
@@ -55,6 +55,8 @@
       gap: 4px;
       user-select: none;
       white-space: nowrap;
+      flex-shrink: 0;
+      max-width: 100%;
     }
     .btn:hover { background: #ECEEF2; }
     .btn:active { background: #111111; color: #FFFFFF; }
@@ -108,6 +110,17 @@
       background-size: 24px 24px;
     }
 
+    #canvasViewport {
+      min-width: 0;
+      width: 100%;
+      height: 100%;
+      flex: 1 1 auto;
+      overflow: auto !important;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y;
+      position: relative;
+    }
+
     #canvasViewport.draw-locked {
       overflow: hidden !important;
       touch-action: none !important;
@@ -117,6 +130,18 @@
     #canvasViewport.place-mode {
       cursor: crosshair !important;
     }
+
+    #canvasStage {
+      width: 1200px !important;
+      height: 900px !important;
+      min-width: 1200px;
+      position: relative;
+      background: #FFFFFF;
+      border: 2px solid #111111;
+      transform-origin: top center;
+      transition: transform 0.1s ease-out;
+    }
+
     #drawCanvas {
       touch-action: none;
       user-select: none;
@@ -127,7 +152,8 @@
       position: absolute;
       transform-origin: center center;
       user-select: none;
-      touch-action: none;
+      touch-action: pinch-zoom pan-x pan-y;
+      max-width: 100%;
     }
     .wiki-obj.editable { cursor: move; }
     .wiki-obj.selected {
@@ -187,45 +213,7 @@
     }
 
     #fileImportInput, #inspectorImgInput { display: none; }
-        .btn {
-      flex-shrink: 0;
-      max-width: 100%;
-    }
 
-#canvasViewport {
-  min-width: 0;
-  width: 100%;
-  height: 100%;
-  flex: 1 1 auto;
-  overflow: auto !important;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-x pan-y;
-}
-
-#canvasViewport.draw-locked {
-  overflow: hidden !important;
-  touch-action: none !important;
-}
-
-#canvasStage {
-  width: 1200px !important;
-  height: 900px !important;
-  min-width: 1200px;
-  min-height: 900px;
-  position: relative;
-  background: #FFFFFF;
-  border: 2px solid #111111;
-}
-
-    .wiki-obj {
-  position: absolute;
-  transform-origin: center center;
-  user-select: none;
-  touch-action: pinch-zoom pan-x pan-y;
-  max-width: 100%;
-}
-
-    /* Fallback khi Tailwind CDN chưa tải được */
     .hidden { display: none !important; }
     .flex { display: flex; }
     .grid { display: grid; }
@@ -261,7 +249,7 @@
     .z-20 { z-index: 20; }
     .z-40 { z-index: 40; }
     .z-50 { z-index: 50; }
-    .z-\[100\] { z-index: 100; }
+    .z-\\[100\\] { z-index: 100; }
 
     #drawPanel, #drawChip {
       position: fixed;
@@ -284,23 +272,18 @@
       z-index: 50;
     }
 
-    #infoModal {
+    .modal-overlay {
       position: fixed;
       inset: 0;
       background: rgba(0, 0, 0, 0.5);
+      display: flex;
       align-items: center;
       justify-content: center;
       padding: 16px;
       z-index: 100;
     }
-    #infoModal > div {
-      width: 100%;
-      min-width: 520px; 
-      min-height: 85vh;
-      background: #FFFFFF;
-    }
   </style>
-    <script type="module">
+  <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
     import { getDatabase, ref, get, set } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-database.js";
     import {
@@ -326,7 +309,7 @@
     const auth = getAuth(app);
     const wikiRef = ref(db, "wikis/stellars-fallen");
 
-        window.cloudWiki = {
+    window.cloudWiki = {
       async load() {
         const snap = await get(wikiRef);
         return snap.exists() ? snap.val().payload : null;
@@ -363,6 +346,7 @@
     <div class="flex items-center gap-1.5 flex-wrap">
       <select id="pageSelect" class="inp !w-auto min-w-[130px] max-w-[190px] font-bold" aria-label="Select Wiki Page"></select>
       <button id="btnNewPage" class="btn hidden">+ Page</button>
+      <button id="btnPageSettings" class="btn hidden" title="Page Background & Height Settings">⚙ Page</button>
       <button id="btnDeletePage" class="btn btn-red hidden" title="Delete Current Page">Del Page</button>
       <button id="btnSave" class="btn btn-blue hidden">Save</button>
       <button id="btnInfo" class="btn">Info</button>
@@ -374,6 +358,7 @@
   <div id="editorToolbar" class="hidden flex-wrap items-center gap-1.5 px-3 py-2 bg-[#F5F6F8] border-b-2 border-[#111111] shrink-0 z-40">
     <button id="btnSelectTool" class="btn btn-active">Select</button>
     <button id="btnAddText" class="btn">+ Text / MD</button>
+    <button id="btnAddPlain" class="btn">+ Plain Text</button>
     <button id="btnImportImg" class="btn">+ Image</button>
     <button id="btnToggleAssets" class="btn">Assets</button>
 
@@ -388,6 +373,15 @@
 
     <button id="btnToggleDraw" class="btn">✎ Draw</button>
     <button id="btnClearDraw" class="btn btn-red hidden">Clear Ink</button>
+
+    <span class="w-[2px] h-5 bg-[#111111]/25 mx-0.5 hidden sm:inline-block"></span>
+
+    <!-- ZOOM & GRID CONTROLS -->
+    <button id="btnZoomOut" class="btn btn-mini" title="Zoom Out">🔍-</button>
+    <span id="zoomLabel" class="text-xs font-bold px-1">100%</span>
+    <button id="btnZoomIn" class="btn btn-mini" title="Zoom In">🔍+</button>
+    <button id="btnZoomReset" class="btn btn-mini" title="Reset Zoom (1:1)">1:1</button>
+    <button id="btnToggleGrid" class="btn btn-mini btn-active" title="Toggle Editor Grid">Grid</button>
   </div>
 
   <div id="placeBanner" class="hidden items-center justify-between gap-2 px-3 py-1.5 bg-[#0199CC] text-[#FFFFFF] border-b-2 border-[#111111] text-xs font-bold shrink-0 z-40">
@@ -398,12 +392,13 @@
   <div class="flex flex-1 min-w-0 min-h-0 overflow-hidden relative bg-[#F5F6F8]">
 
     <main id="canvasViewport" class="flex-1 overflow-auto p-3 sm:p-6 relative">
-      <div id="canvasStage" class="relative w-[1200px] h-[900px] bg-[#FFFFFF] border-2 border-[#111111] mx-auto overflow-hidden">
+      <div id="canvasStage" class="relative w-[1200px] h-[900px] bg-[#FFFFFF] border-2 border-[#111111] mx-auto editor-grid">
         <div id="objectsLayer" class="absolute inset-0 z-10"></div>
-        <canvas id="drawCanvas" width="900" height="675" class="w-full h-full absolute inset-0 z-20 pointer-events-none"></canvas>
+        <canvas id="drawCanvas" width="1200" height="900" class="w-full h-full absolute inset-0 z-20 pointer-events-none"></canvas>
       </div>
     </main>
 
+    <!-- DRAW PANEL -->
     <aside id="drawPanel" class="hidden fixed sm:absolute bottom-3 left-3 w-[275px] sm:w-[300px] bg-[#FFFFFF] border-2 border-[#111111] flex-col z-40">
       <div class="flex items-center justify-between px-2.5 py-1.5 bg-[#111111] text-[#FFFFFF]">
         <span class="text-[11px] font-bold tracking-wider">✎ DRAW TOOL</span>
@@ -431,11 +426,9 @@
         </div>
       </div>
     </aside>
+    <button id="drawChip" class="hidden fixed sm:absolute bottom-3 left-3 btn btn-blue z-40">✎ DRAW ▾</button>
 
-    <button id="drawChip" class="hidden fixed sm:absolute bottom-3 left-3 btn btn-blue z-40">
-      ✎ DRAW ▾
-    </button>
-
+    <!-- INSPECTOR PANEL -->
     <aside id="inspectorPanel" class="hidden fixed sm:absolute top-3 right-3 bottom-auto max-h-[78vh] w-[265px] sm:w-[285px] bg-[#FFFFFF] border-2 border-[#111111] flex-col z-40 overflow-hidden">
       <div class="flex items-center justify-between px-2.5 py-1.5 bg-[#111111] text-[#FFFFFF] shrink-0">
         <span id="inspTitle" class="text-[11px] font-bold tracking-wider truncate">INSPECTOR</span>
@@ -446,11 +439,9 @@
       </div>
       <div id="inspBody" class="p-3 flex flex-col gap-2.5 text-xs overflow-y-auto"></div>
     </aside>
+    <button id="inspChip" class="hidden fixed sm:absolute top-3 right-3 btn btn-blue z-40">INSPECTOR ▾</button>
 
-    <button id="inspChip" class="hidden fixed sm:absolute top-3 right-3 btn btn-blue z-40">
-      INSPECTOR ▾
-    </button>
-
+    <!-- ASSETS DRAWER -->
     <aside id="assetsDrawer" class="hidden fixed sm:absolute top-3 right-3 bottom-3 w-[275px] sm:w-[310px] bg-[#FFFFFF] border-2 border-[#111111] flex-col z-50">
       <div class="flex items-center justify-between px-2.5 py-1.5 bg-[#111111] text-[#FFFFFF] shrink-0">
         <span class="text-[11px] font-bold tracking-wider">ASSETS LIBRARY</span>
@@ -467,16 +458,77 @@
         Tap an asset, then tap anywhere on the wiki sheet to place it.
       </div>
     </aside>
-
-    <button id="assetsChip" class="hidden fixed sm:absolute bottom-3 right-3 btn btn-blue z-50">
-      ASSETS ▾
-    </button>
+    <button id="assetsChip" class="hidden fixed sm:absolute bottom-3 right-3 btn btn-blue z-50">ASSETS ▾</button>
   </div>
 
   <input id="fileImportInput" type="file" accept="image/*" multiple />
   <input id="inspectorImgInput" type="file" accept="image/*" />
 
-  <div id="infoModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-[100]">
+  <!-- PAGE SETTINGS MODAL -->
+  <div id="pageSettingsModal" class="modal-overlay hidden">
+    <div class="bg-[#FFFFFF] border-2 border-[#111111] w-full max-w-sm flex flex-col p-4 shadow-xl">
+      <div class="flex items-center justify-between pb-2 border-b-2 border-[#111111] mb-3">
+        <span class="font-bold text-xs uppercase">⚙ Page Settings</span>
+        <button id="btnClosePageSet" class="btn btn-mini !bg-[#E63946] !text-[#FFFFFF]">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <label class="block font-bold">Page Title
+          <input id="setPageTitle" class="inp mt-1" type="text" />
+        </label>
+        <label class="block font-bold">Canvas Height / Length
+          <select id="setPageHeight" class="inp mt-1">
+            <option value="900">Standard (900px)</option>
+            <option value="1400">Long (1400px)</option>
+            <option value="2000">Very Long (2000px)</option>
+            <option value="2800">Maximum (2800px)</option>
+          </select>
+        </label>
+        <label class="block font-bold">Canvas Background Color
+          <select id="setPageBg" class="inp mt-1">
+            <option value="#FFFFFF">Clean White (#FFFFFF)</option>
+            <option value="#F5F6F8">Soft Gray (#F5F6F8)</option>
+            <option value="#FAF9F5">Parchment / Cream (#FAF9F5)</option>
+            <option value="#111111">Dark Obsidian (#111111)</option>
+            <option value="#0A192F">Deep Space Blue (#0A192F)</option>
+          </select>
+        </label>
+        <button id="btnSavePageSet" class="btn btn-blue w-full mt-2">Apply Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW PAGE MODAL -->
+  <div id="newPageModal" class="modal-overlay hidden">
+    <div class="bg-[#FFFFFF] border-2 border-[#111111] w-full max-w-sm flex flex-col p-4 shadow-xl">
+      <div class="flex items-center justify-between pb-2 border-b-2 border-[#111111] mb-3">
+        <span class="font-bold text-xs uppercase">+ Create New Wiki Page</span>
+        <button id="btnCloseNewPage" class="btn btn-mini !bg-[#E63946] !text-[#FFFFFF]">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <label class="block font-bold">Page Title
+          <input id="newPageTitle" class="inp mt-1" type="text" placeholder="e.g. Characters & Lore" />
+        </label>
+        <label class="block font-bold">Initial Canvas Height
+          <select id="newPageHeight" class="inp mt-1">
+            <option value="900">Standard (900px)</option>
+            <option value="1400" selected>Long (1400px)</option>
+            <option value="2000">Very Long (2000px)</option>
+          </select>
+        </label>
+        <label class="block font-bold">Canvas Background Color
+          <select id="newPageBg" class="inp mt-1">
+            <option value="#FFFFFF">Clean White (#FFFFFF)</option>
+            <option value="#F5F6F8">Soft Gray (#F5F6F8)</option>
+            <option value="#FAF9F5">Parchment / Cream (#FAF9F5)</option>
+          </select>
+        </label>
+        <button id="btnConfirmNewPage" class="btn btn-blue w-full mt-2">Create Page</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INFO MODAL -->
+  <div id="infoModal" class="modal-overlay hidden">
     <div class="bg-[#FFFFFF] border-2 border-[#111111] w-full max-w-lg max-h-[85vh] flex flex-col">
       <div class="flex items-center justify-between px-3 py-2 border-b-2 border-[#111111] bg-[#111111] text-[#FFFFFF]">
         <span class="text-xs font-bold tracking-wider">MARKDOWN &amp; EDITOR GUIDE</span>
@@ -485,29 +537,25 @@
       <div class="p-4 overflow-y-auto text-xs space-y-3 leading-relaxed text-[#111111]">
         <div class="grid grid-cols-2 gap-2 border-b-2 border-[#E5E7EB] pb-3">
           <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]"># Heading 1</code><span>Large page title</span>
-          <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">## Heading 2</code><span>Section heading</span>
           <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">**bold text**</code><span><strong>Bold text</strong></span>
-          <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">*italic text*</code><span><em>Italic text</em></span>
-          <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">***bold italic***</code><span><strong><em>Bold &amp; Italic</em></strong></span>
-          <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">- item</code><span>Bullet list item</span>
           <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">&gt; quote</code><span>Callout blockquote</span>
           <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">`code`</code><span>Inline code highlight</span>
-          <code class="font-mono bg-[#F5F6F8] px-1 border border-[#D1D5DB]">[Link](https://...)</code><span>Clickable hyperlink</span>
         </div>
         <div>
-          <strong class="text-[#E63946]">EDITOR TIPS:</strong>
+          <strong class="text-[#E63946]">ADVANCED FEATURES:</strong>
           <ul class="list-square pl-4 mt-1 space-y-1 text-[#333333]">
-            <li><strong>Tap-to-Place:</strong> Click any tool (Text, Rect, Circle, Polygon, Star, or an Asset), then tap anywhere on the sheet.</li>
-            <li><strong>Minimize (<code>_</code>):</strong> Collapse Inspector, Draw, or Assets panels into corner chips on mobile.</li>
-            <li><strong>Smooth Drawing:</strong> Scroll is locked while Draw mode is active. Use HSL sliders, Eraser, and Stabilizer.</li>
+            <li><strong>Select Shapes & Objects:</strong> Click any shape (Rect, Circle, Polygon, Star), text, or image to select, move, resize, and rotate.</li>
+            <li><strong>Plain Text (No Background Box):</strong> Use the **+ Plain Text** button to type floating text without any white box or border behind it.</li>
+            <li><strong>Page Settings (⚙ Page):</strong> Customize canvas height and background color per page.</li>
           </ul>
         </div>
       </div>
     </div>
   </div>
-    <script>
+
+  <script>
     (() => {
-      const STORAGE_KEY = "tsf_wiki_light_v3";
+      const STORAGE_KEY = "tsf_wiki_advanced_v5";
 
       const defaultState = {
         activePageId: "page-home",
@@ -516,14 +564,19 @@
             id: "page-home",
             title: "Main Archive",
             drawing: null,
+            stageHeight: 900,
+            bgColor: "#FFFFFF",
             objects: [
               {
                 id: "obj-welcome",
                 type: "text",
+                textMode: "markdown",
                 x: 48, y: 48, w: 460, h: 220, rot: 0,
                 opacity: 1, blendMode: "normal",
                 bgColor: "#FFFFFF", borderColor: "#111111",
-                content: "# The Stellars Fallen Wiki\n\nWelcome to the **SRN Archive** light prototype!\n\n> Click **Editor Login** (no password needed) to test **tap-to-place** objects, freehand drawing, Markdown blocks, and collapsible `_` panels.\n\n- *Clean Helvetica typography*\n- ***Flat light UI***"
+                hasBg: true, hasBorder: true,
+                fontFamily: "Helvetica Neue", textAlign: "left", textColor: "#111111", fontSize: "14px",
+                content: "# The Stellars Fallen Wiki\n\nWelcome to the **SRN Archive** advanced prototype!\n\n> Use **+ Plain Text** to type text without background blocks!\n\n- *Select shapes & text easily*\n- ***Flexible Wiki Canvas***"
               },
               {
                 id: "obj-star-deco",
@@ -532,21 +585,6 @@
                 x: 540, y: 64, w: 110, h: 110, rot: 10,
                 opacity: 1, blendMode: "normal",
                 fill: "#0199CC", stroke: "#111111", sides: 5
-              }
-            ]
-          },
-          {
-            id: "page-characters",
-            title: "Characters",
-            drawing: null,
-            objects: [
-              {
-                id: "obj-char-1",
-                type: "text",
-                x: 48, y: 48, w: 390, h: 175, rot: 0,
-                opacity: 1, blendMode: "normal",
-                bgColor: "#FFFFFF", borderColor: "#0199CC",
-                content: "## Stellan Skyeto\n\n- **Role:** Creator / Demonic OC\n- **Design:** Red horns, gray scarf, gold star hair clip.\n\n`Status: Active Archive`"
               }
             ]
           }
@@ -566,31 +604,36 @@
       let assetsOpen = false;
       let assetsMinimized = false;
 
+      let zoomLevel = 1.0;
+      let stageHeight = 900;
+      let showGrid = true;
+
       let brushH = 195, brushS = 99, brushL = 40;
       let brushSize = 4;
       let isEraser = false;
       let stabilizerOn = true;
 
       function loadState() {
-  return structuredClone(defaultState);
-}
+        return structuredClone(defaultState);
+      }
 
-async function saveState() {
-  const page = getActivePage();
-  if (page) page.drawing = drawCanvas.toDataURL("image/png");
-  if (!window.cloudWiki) {
-    showSaveStatus("NO CLOUD", true);
-    return;
-  }
-  try {
-    showSaveStatus("SAVING...");
-    await window.cloudWiki.save(state);
-    showSaveStatus("RTDB SAVED!");
-  } catch (err) {
-    console.error("RTDB save error:", err);
-    showSaveStatus("RTDB ERR", true);
-  }
-}
+      async function saveState() {
+        const page = getActivePage();
+        if (page) page.drawing = drawCanvas.toDataURL("image/png");
+        if (!window.cloudWiki) {
+          showSaveStatus("NO CLOUD", true);
+          return;
+        }
+        try {
+          showSaveStatus("SAVING...");
+          await window.cloudWiki.save(state);
+          showSaveStatus("RTDB SAVED!");
+        } catch (err) {
+          console.error("RTDB save error:", err);
+          showSaveStatus("RTDB ERR", true);
+        }
+      }
+
       function getActivePage() {
         return state.pages.find(p => p.id === state.activePageId) || state.pages[0];
       }
@@ -602,6 +645,7 @@ async function saveState() {
       const modeBadge = document.getElementById("modeBadge");
       const pageSelect = document.getElementById("pageSelect");
       const btnNewPage = document.getElementById("btnNewPage");
+      const btnPageSettings = document.getElementById("btnPageSettings");
       const btnDeletePage = document.getElementById("btnDeletePage");
       const btnSave = document.getElementById("btnSave");
       const btnInfo = document.getElementById("btnInfo");
@@ -611,6 +655,7 @@ async function saveState() {
       const editorToolbar = document.getElementById("editorToolbar");
       const btnSelectTool = document.getElementById("btnSelectTool");
       const btnAddText = document.getElementById("btnAddText");
+      const btnAddPlain = document.getElementById("btnAddPlain");
       const btnImportImg = document.getElementById("btnImportImg");
       const btnToggleAssets = document.getElementById("btnToggleAssets");
       const btnAddRect = document.getElementById("btnAddRect");
@@ -619,6 +664,12 @@ async function saveState() {
       const btnAddStar = document.getElementById("btnAddStar");
       const btnToggleDraw = document.getElementById("btnToggleDraw");
       const btnClearDraw = document.getElementById("btnClearDraw");
+
+      const btnZoomIn = document.getElementById("btnZoomIn");
+      const btnZoomOut = document.getElementById("btnZoomOut");
+      const btnZoomReset = document.getElementById("btnZoomReset");
+      const zoomLabel = document.getElementById("zoomLabel");
+      const btnToggleGrid = document.getElementById("btnToggleGrid");
 
       const placeBanner = document.getElementById("placeBanner");
       const placeBannerText = document.getElementById("placeBannerText");
@@ -629,6 +680,21 @@ async function saveState() {
       const objectsLayer = document.getElementById("objectsLayer");
       const drawCanvas = document.getElementById("drawCanvas");
       const drawCtx = drawCanvas.getContext("2d");
+
+      // Modals
+      const pageSettingsModal = document.getElementById("pageSettingsModal");
+      const btnClosePageSet = document.getElementById("btnClosePageSet");
+      const setPageTitle = document.getElementById("setPageTitle");
+      const setPageHeight = document.getElementById("setPageHeight");
+      const setPageBg = document.getElementById("setPageBg");
+      const btnSavePageSet = document.getElementById("btnSavePageSet");
+
+      const newPageModal = document.getElementById("newPageModal");
+      const btnCloseNewPage = document.getElementById("btnCloseNewPage");
+      const newPageTitle = document.getElementById("newPageTitle");
+      const newPageHeight = document.getElementById("newPageHeight");
+      const newPageBg = document.getElementById("newPageBg");
+      const btnConfirmNewPage = document.getElementById("btnConfirmNewPage");
 
       const drawPanel = document.getElementById("drawPanel");
       const drawChip = document.getElementById("drawChip");
@@ -664,6 +730,34 @@ async function saveState() {
       const infoModal = document.getElementById("infoModal");
       const btnCloseInfo = document.getElementById("btnCloseInfo");
 
+      function setZoom(val) {
+        zoomLevel = Math.max(0.4, Math.min(2.5, Number(val.toFixed(2))));
+        zoomLabel.textContent = `${Math.round(zoomLevel * 100)}%`;
+        applyStageTransform();
+      }
+
+      function applyStageTransform() {
+        canvasStage.style.width = `1200px`;
+        canvasStage.style.height = `${stageHeight}px`;
+        canvasStage.style.transform = `scale(${zoomLevel})`;
+      }
+
+      function loadPageConfig() {
+        const page = getActivePage();
+        stageHeight = page.stageHeight || 900;
+        canvasStage.style.backgroundColor = page.bgColor || "#FFFFFF";
+        drawCanvas.width = 1200;
+        drawCanvas.height = stageHeight;
+        applyStageDimensionsAndGrid();
+      }
+
+      function applyStageDimensionsAndGrid() {
+        canvasStage.style.width = `1200px`;
+        canvasStage.style.height = `${stageHeight}px`;
+        canvasStage.style.transform = `scale(${zoomLevel})`;
+        canvasStage.classList.toggle("editor-grid", isEditorMode && showGrid);
+      }
+
       function showSaveStatus(msg, isError = false) {
         saveStatus.textContent = msg;
         saveStatus.style.color = isError ? "#E63946" : "#0199CC";
@@ -685,7 +779,7 @@ async function saveState() {
 
       function syncToolbarHighlights() {
         const activeBtn = pendingPlace?.btnId || (isDrawMode ? "btnToggleDraw" : "btnSelectTool");
-        ["btnSelectTool", "btnAddText", "btnAddRect", "btnAddCircle", "btnAddPoly", "btnAddStar", "btnToggleDraw"].forEach(id => {
+        ["btnSelectTool", "btnAddText", "btnAddPlain", "btnAddRect", "btnAddCircle", "btnAddPoly", "btnAddStar", "btnToggleDraw"].forEach(id => {
           const el = document.getElementById(id);
           if (el) el.classList.toggle("btn-active", id === activeBtn);
         });
@@ -755,11 +849,13 @@ async function saveState() {
         btnAuthToggle.className = isEditorMode ? "btn btn-red" : "btn btn-blue";
 
         btnNewPage.classList.toggle("hidden", !isEditorMode);
+        btnPageSettings.classList.toggle("hidden", !isEditorMode);
         btnDeletePage.classList.toggle("hidden", !isEditorMode);
         btnSave.classList.toggle("hidden", !isEditorMode);
         editorToolbar.classList.toggle("hidden", !isEditorMode);
         editorToolbar.classList.toggle("flex", isEditorMode);
-        canvasStage.classList.toggle("editor-grid", isEditorMode);
+
+        applyStageDimensionsAndGrid();
 
         if (!isEditorMode) {
           cancelPlaceMode();
@@ -780,12 +876,12 @@ async function saveState() {
         const sw = 3;
 
         if (obj.shapeKind === "rect") {
-          return `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+          return `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="pointer-events: none;">
             <rect x="${sw/2}" y="${sw/2}" width="${Math.max(1, w - sw)}" height="${Math.max(1, h - sw)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />
           </svg>`;
         }
         if (obj.shapeKind === "circle") {
-          return `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+          return `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="pointer-events: none;">
             <ellipse cx="${w/2}" cy="${h/2}" rx="${Math.max(1, (w - sw)/2)}" ry="${Math.max(1, (h - sw)/2)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />
           </svg>`;
         }
@@ -799,7 +895,7 @@ async function saveState() {
             const ang = (Math.PI * 2 * i) / sides - Math.PI / 2;
             pts.push(`${(cx + rx * Math.cos(ang)).toFixed(1)},${(cy + ry * Math.sin(ang)).toFixed(1)}`);
           }
-          return `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+          return `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="pointer-events: none;">
             <polygon points="${pts.join(" ")}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />
           </svg>`;
         }
@@ -813,7 +909,7 @@ async function saveState() {
           const ang = (Math.PI * i) / spikes - Math.PI / 2;
           pts.push(`${(cx + r * Math.cos(ang)).toFixed(1)},${(cy + r * Math.sin(ang)).toFixed(1)}`);
         }
-        return `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+        return `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="pointer-events: none;">
           <polygon points="${pts.join(" ")}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />
         </svg>`;
       }
@@ -849,14 +945,26 @@ async function saveState() {
           el.style.mixBlendMode = obj.blendMode || "normal";
 
           if (obj.type === "text") {
-            el.style.backgroundColor = obj.bgColor || "#FFFFFF";
-            el.style.border = `2px solid ${obj.borderColor || "#111111"}`;
-            el.style.padding = "10px";
+            const hasBg = obj.hasBg !== false;
+            const hasBorder = obj.hasBorder !== false;
+            el.style.backgroundColor = hasBg ? (obj.bgColor || "#FFFFFF") : "transparent";
+            el.style.border = hasBorder ? `2px solid ${obj.borderColor || "#111111"}` : "none";
+            el.style.padding = hasBg ? "10px" : "2px";
             el.style.overflow = "auto";
-            const mdWrap = document.createElement("div");
-            mdWrap.className = "md-content text-sm";
-            mdWrap.innerHTML = typeof marked !== "undefined" ? marked.parse(obj.content || "") : (obj.content || "");
-            el.appendChild(mdWrap);
+
+            const inner = document.createElement("div");
+            inner.className = obj.textMode === "plain" ? "whitespace-pre-wrap" : "md-content";
+            inner.style.fontFamily = obj.fontFamily || "inherit";
+            inner.style.textAlign = obj.textAlign || "left";
+            inner.style.color = obj.textColor || "#111111";
+            inner.style.fontSize = obj.fontSize || "14px";
+
+            if (obj.textMode === "plain") {
+              inner.textContent = obj.content || "";
+            } else {
+              inner.innerHTML = typeof marked !== "undefined" ? marked.parse(obj.content || "") : (obj.content || "");
+            }
+            el.appendChild(inner);
           } else if (obj.type === "image") {
             const img = document.createElement("img");
             img.src = obj.src || "https://placehold.co/300x200/FFFFFF/111111?text=IMAGE";
@@ -912,7 +1020,7 @@ async function saveState() {
         const rect = canvasStage.getBoundingClientRect();
         return {
           scaleX: 1200 / rect.width,
-          scaleY: 900 / rect.height
+          scaleY: stageHeight / rect.height
         };
       }
 
@@ -936,12 +1044,16 @@ async function saveState() {
 
           if (pendingPlace.type === "text") {
             const w = 320, h = 150;
+            const isPlain = pendingPlace.textMode === "plain";
             newObj = {
               id: uid("txt"), type: "text",
+              textMode: isPlain ? "plain" : "markdown",
               x: Math.round(pt.x - w / 2), y: Math.round(pt.y - h / 2),
               w, h, rot: 0, opacity: 1, blendMode: "normal",
               bgColor: "#FFFFFF", borderColor: "#111111",
-              content: "## New Note\nWrite **Markdown** here..."
+              hasBg: !isPlain, hasBorder: !isPlain,
+              fontFamily: "Helvetica Neue", textAlign: "left", textColor: "#111111", fontSize: "14px",
+              content: isPlain ? "Type your plain text here..." : "## New Note\nWrite **Markdown** here..."
             };
           } else if (pendingPlace.type === "image") {
             const w = 240, h = 180;
@@ -970,6 +1082,7 @@ async function saveState() {
 
         selectObject(null);
       });
+
       function startMoveDrag(e, obj, el) {
         const { scaleX, scaleY } = getStageScale();
         const startX = e.clientX, startY = e.clientY;
@@ -1073,6 +1186,7 @@ async function saveState() {
         setV("inspH", obj.h);
         setV("inspRot", obj.rot || 0);
       }
+
       function renderInspector() {
         const obj = getSelectedObject();
         if (!isEditorMode || !obj) return;
@@ -1100,14 +1214,38 @@ async function saveState() {
         `;
 
         if (obj.type === "text") {
+          const fontList = ["Helvetica Neue", "Courier New", "Times New Roman", "Georgia", "Arial", "sans-serif"];
+          const fontOpts = fontList.map(f => `<option value="${f}" ${obj.fontFamily === f ? "selected" : ""}>${f}</option>`).join("");
+          const alignOpts = ["left", "center", "right"].map(a => `<option value="${a}" ${obj.textAlign === a ? "selected" : ""}>${a}</option>`).join("");
+          const sizeList = ["12px", "14px", "16px", "18px", "24px", "32px"];
+          const sizeOpts = sizeList.map(s => `<option value="${s}" ${obj.fontSize === s ? "selected" : ""}>${s}</option>`).join("");
+
           html += `
             <hr class="border-[#E5E7EB]" />
-            <label class="font-bold text-[#0199CC]">Markdown Content
-              <textarea id="inspContent" class="inp mt-1 min-h-[120px] resize-y">${obj.content || ""}</textarea>
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-[#0199CC]">Text Formatting</span>
+              <label class="flex items-center gap-1 font-bold text-[10px]">
+                <input id="inspTextMode" type="checkbox" ${obj.textMode === "plain" ? "checked" : ""} /> Plain Text
+              </label>
+            </div>
+            <label class="font-bold text-[#0199CC]">${obj.textMode === "plain" ? "Plain Content" : "Markdown Content"}
+              <textarea id="inspContent" class="inp mt-1 min-h-[100px] resize-y">${obj.content || ""}</textarea>
             </label>
             <div class="grid grid-cols-2 gap-2">
+              <label>Font Family <select id="inspFont" class="inp mt-0.5">${fontOpts}</select></label>
+              <label>Font Size <select id="inspSize" class="inp mt-0.5">${sizeOpts}</select></label>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <label>Alignment <select id="inspAlign" class="inp mt-0.5">${alignOpts}</select></label>
+              <label>Text Color <input id="inspTextColor" class="inp mt-0.5 !p-0.5 h-8" type="color" value="${obj.textColor || "#111111"}" /></label>
+            </div>
+            <div class="grid grid-cols-2 gap-2 mt-1">
+              <label class="flex items-center gap-1.5 font-bold"><input id="inspHasBg" type="checkbox" ${obj.hasBg !== false ? "checked" : ""} /> Box BG</label>
+              <label class="flex items-center gap-1.5 font-bold"><input id="inspHasBorder" type="checkbox" ${obj.hasBorder !== false ? "checked" : ""} /> Border</label>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
               <label>BG Color <input id="inspBg" class="inp mt-0.5 !p-0.5 h-8" type="color" value="${obj.bgColor || "#FFFFFF"}" /></label>
-              <label>Border <input id="inspBorder" class="inp mt-0.5 !p-0.5 h-8" type="color" value="${obj.borderColor || "#111111"}" /></label>
+              <label>Border Color <input id="inspBorder" class="inp mt-0.5 !p-0.5 h-8" type="color" value="${obj.borderColor || "#111111"}" /></label>
             </div>
           `;
         } else if (obj.type === "image") {
@@ -1159,7 +1297,22 @@ async function saveState() {
           document.getElementById("inspOpVal").textContent = `${Math.round(obj.opacity * 100)}%`;
           renderObjects();
         });
+        bind("inspTextMode", "change", e => {
+          obj.textMode = e.target.checked ? "plain" : "markdown";
+          if (e.target.checked) {
+            obj.hasBg = false;
+            obj.hasBorder = false;
+          }
+          renderObjects();
+          renderInspector();
+        });
         bind("inspContent", "input", e => { obj.content = e.target.value; renderObjects(); });
+        bind("inspFont", "change", e => { obj.fontFamily = e.target.value; renderObjects(); });
+        bind("inspSize", "change", e => { obj.fontSize = e.target.value; renderObjects(); });
+        bind("inspAlign", "change", e => { obj.textAlign = e.target.value; renderObjects(); });
+        bind("inspTextColor", "input", e => { obj.textColor = e.target.value; renderObjects(); });
+        bind("inspHasBg", "change", e => { obj.hasBg = e.target.checked; renderObjects(); });
+        bind("inspHasBorder", "change", e => { obj.hasBorder = e.target.checked; renderObjects(); });
         bind("inspBg", "input", e => { obj.bgColor = e.target.value; renderObjects(); });
         bind("inspBorder", "input", e => { obj.borderColor = e.target.value; renderObjects(); });
         bind("inspSrc", "change", e => { if (e.target.value.trim()) { obj.src = e.target.value.trim(); renderObjects(); } });
@@ -1231,6 +1384,7 @@ async function saveState() {
           assetsGrid.appendChild(card);
         });
       }
+
       function handleImageFiles(files, enterPlace = true) {
         Array.from(files).forEach((file, idx) => {
           if (!file.type.startsWith("image/")) return;
@@ -1380,7 +1534,7 @@ async function saveState() {
       assetsChip.addEventListener("click", () => { assetsMinimized = false; syncPanelVisibility(); });
       btnCloseAssets.addEventListener("click", () => { assetsOpen = false; assetsMinimized = false; syncPanelVisibility(); });
 
-           btnAuthToggle.addEventListener("click", async () => {
+      btnAuthToggle.addEventListener("click", async () => {
         if (isEditorMode) {
           if (window.cloudWiki) await window.cloudWiki.logout().catch(() => {});
           isEditorMode = false;
@@ -1399,7 +1553,83 @@ async function saveState() {
           alert("wrong email or password Editor!");
         }
       });
-                  function bindCloudWiki() {
+
+      // Zoom & Grid Events
+      btnZoomIn.addEventListener("click", () => setZoom(zoomLevel + 0.15));
+      btnZoomOut.addEventListener("click", () => setZoom(zoomLevel - 0.15));
+      btnZoomReset.addEventListener("click", () => setZoom(1.0));
+      btnToggleGrid.addEventListener("click", () => {
+        showGrid = !showGrid;
+        btnToggleGrid.classList.toggle("btn-active", showGrid);
+        applyStageDimensionsAndGrid();
+      });
+
+      // Page Settings Modal Events
+      btnPageSettings.addEventListener("click", () => {
+        const page = getActivePage();
+        setPageTitle.value = page.title || "";
+        setPageHeight.value = page.stageHeight || 900;
+        setPageBg.value = page.bgColor || "#FFFFFF";
+        pageSettingsModal.classList.remove("hidden");
+      });
+      btnClosePageSet.addEventListener("click", () => pageSettingsModal.classList.add("hidden"));
+      btnSavePageSet.addEventListener("click", () => {
+        const page = getActivePage();
+        page.title = setPageTitle.value.trim() || "Untitled Page";
+        page.stageHeight = Number(setPageHeight.value) || 900;
+        page.bgColor = setPageBg.value;
+        
+        stageHeight = page.stageHeight;
+        canvasStage.style.backgroundColor = page.bgColor;
+        drawCanvas.height = stageHeight;
+        applyStageDimensionsAndGrid();
+        loadDrawingForPage();
+        renderPageSelect();
+        pageSettingsModal.classList.add("hidden");
+      });
+
+      // New Page Modal Events
+      btnNewPage.addEventListener("click", () => {
+        newPageTitle.value = `Page ${state.pages.length + 1}`;
+        newPageHeight.value = "1400";
+        newPageBg.value = "#FFFFFF";
+        newPageModal.classList.remove("hidden");
+      });
+      btnCloseNewPage.addEventListener("click", () => newPageModal.classList.add("hidden"));
+      btnConfirmNewPage.addEventListener("click", () => {
+        const title = newPageTitle.value.trim() || `Page ${state.pages.length + 1}`;
+        const h = Number(newPageHeight.value) || 1400;
+        const bg = newPageBg.value || "#FFFFFF";
+
+        const page = {
+          id: uid("page"),
+          title,
+          drawing: null,
+          stageHeight: h,
+          bgColor: bg,
+          objects: [
+            {
+              id: uid("txt"), type: "text", textMode: "markdown",
+              x: 48, y: 48, w: 400, h: 160, rot: 0,
+              opacity: 1, blendMode: "normal",
+              bgColor: "#FFFFFF", borderColor: "#111111",
+              hasBg: true, hasBorder: true,
+              fontFamily: "Helvetica Neue", textAlign: "left", textColor: "#111111", fontSize: "14px",
+              content: `# ${title}\n\nStart writing your lore here...`
+            }
+          ]
+        };
+
+        state.pages.push(page);
+        state.activePageId = page.id;
+        loadPageConfig();
+        renderPageSelect();
+        selectObject(page.objects[0].id);
+        loadDrawingForPage();
+        newPageModal.classList.add("hidden");
+      });
+
+      function bindCloudWiki() {
         if (!window.cloudWiki) return;
         window.cloudWiki.onAuth((user) => {
           isEditorMode = !!user;
@@ -1410,6 +1640,7 @@ async function saveState() {
             state = remote;
             renderPageSelect();
             renderAssets();
+            loadPageConfig();
             loadDrawingForPage();
             syncModeUI();
           }
@@ -1427,7 +1658,8 @@ async function saveState() {
       btnCancelPlace.addEventListener("click", cancelPlaceMode);
       window.addEventListener("keydown", (e) => { if (e.key === "Escape") cancelPlaceMode(); });
 
-      btnAddText.addEventListener("click", () => enterPlaceMode({ type: "text", label: "Text / Markdown", btnId: "btnAddText" }));
+      btnAddText.addEventListener("click", () => enterPlaceMode({ type: "text", textMode: "markdown", label: "Text / Markdown", btnId: "btnAddText" }));
+      btnAddPlain.addEventListener("click", () => enterPlaceMode({ type: "text", textMode: "plain", label: "Plain Text (No Box)", btnId: "btnAddPlain" }));
       btnAddRect.addEventListener("click", () => enterPlaceMode({ type: "shape", shapeKind: "rect", label: "Rectangle", btnId: "btnAddRect" }));
       btnAddCircle.addEventListener("click", () => enterPlaceMode({ type: "shape", shapeKind: "circle", label: "Circle", btnId: "btnAddCircle" }));
       btnAddPoly.addEventListener("click", () => enterPlaceMode({ type: "shape", shapeKind: "polygon", sides: 6, label: "Polygon (6)", btnId: "btnAddPoly" }));
@@ -1480,32 +1712,10 @@ async function saveState() {
         }
         state.activePageId = e.target.value;
         selectedId = null;
+
+        loadPageConfig();
         renderObjects();
         syncPanelVisibility();
-        loadDrawingForPage();
-      });
-
-      btnNewPage.addEventListener("click", () => {
-        const title = prompt("New Wiki Page Title:", `Page ${state.pages.length + 1}`);
-        if (!title || !title.trim()) return;
-        const page = {
-          id: uid("page"),
-          title: title.trim(),
-          drawing: null,
-          objects: [
-            {
-              id: uid("txt"), type: "text",
-              x: 48, y: 48, w: 380, h: 150, rot: 0,
-              opacity: 1, blendMode: "normal",
-              bgColor: "#FFFFFF", borderColor: "#111111",
-              content: `# ${title.trim()}\n\nStart writing your **Markdown** lore here...`
-            }
-          ]
-        };
-        state.pages.push(page);
-        state.activePageId = page.id;
-        renderPageSelect();
-        selectObject(page.objects[0].id);
         loadDrawingForPage();
       });
 
@@ -1514,12 +1724,16 @@ async function saveState() {
         state.pages = state.pages.filter(p => p.id !== state.activePageId);
         state.activePageId = state.pages[0].id;
         selectedId = null;
+
+        loadPageConfig();
         renderPageSelect();
         renderObjects();
         syncPanelVisibility();
         loadDrawingForPage();
       });
 
+      // Initial Load
+      loadPageConfig();
       renderPageSelect();
       renderAssets();
       loadDrawingForPage();
